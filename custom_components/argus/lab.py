@@ -1,4 +1,4 @@
-"""Parser lab (Manage → Parser lab): fetch a shop page for a product (or paste its HTML), see what the parser
+"""Parser lab (More → Parser lab): fetch a shop page for a product (or paste its HTML), see what the parser
 reads, and get a plain explanation of why there is no price, or a price that looks wrong, or why the page is
 (not) judged to be the same product.
 Admin only; a fetch goes through the same pacing and pauses as a normal check."""

@@ -484,6 +484,28 @@ details[open] .dfhint{display:none}.wsg{display:grid;grid-template-columns:max-c
 /* add: one box for address, name or barcode, then the preview with suggested shops */
 .addq{display:flex;gap:8px}.addq input{flex:1;padding:10px 12px;border-radius:10px;border:1px solid var(--ar-line);background:var(--ar-card);color:var(--ar-text);font:inherit;font-size:15px}
 .preview{margin-top:14px;padding:14px;border:1px solid var(--ar-line);border-radius:14px;background:var(--ar-soft)}.pid{display:flex;gap:14px;align-items:flex-start}
+/* the search page */
+.fhero{max-width:760px;margin:7vh auto 0;text-align:center}.fhero h2{font-size:30px;margin:0 0 18px;letter-spacing:-.02em}.fhero p{margin:14px 0}
+.ftop{max-width:760px;margin:0 auto 14px}.fhero .addq,.ftop .addq{display:flex;gap:8px}.addq #f_q{flex:1;min-width:0;padding:14px 16px;font-size:17px;border-radius:14px}.addq .btn{padding:0 20px;border-radius:14px}
+.fnote{font-size:13px;background:var(--ar-soft);border-radius:12px;padding:10px 14px;margin:14px 0;text-align:left}.fnote a{cursor:pointer;color:var(--ar-accent);font-weight:600;margin-left:6px}.fnote a.muted{color:var(--ar-muted);font-weight:400}
+.fstate{text-align:center;padding:24px 0;font-size:17px}
+.fsrc{display:flex;flex-wrap:wrap;gap:6px 14px;justify-content:center;margin:18px 0 0;font-size:12px;color:var(--ar-muted)}.fsrc .ok{color:var(--ar-green)}.fsrc .failed{opacity:.7}.fsrc .spin{width:10px;height:10px;border-width:1.5px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.fitem{display:flex;flex-direction:column;gap:6px;text-align:left;background:var(--ar-card);border:2px solid transparent;border-radius:var(--ar-radius);padding:12px;box-shadow:var(--ar-shadow);cursor:pointer;font-size:14px}
+.fitem:hover,.fitem:focus-visible{border-color:var(--ar-accent)}.fitem .muted{font-size:12px;margin-top:auto}.fitem b{line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.fpic{display:grid;place-items:center;background:#fff;border-radius:10px;height:130px;font-size:42px;overflow:hidden;color:#777}.fpic img{max-width:100%;max-height:130px;object-fit:contain}.fp{font-weight:700;color:var(--ar-green)}
+.fpicked{display:grid;grid-template-columns:72px 1fr auto;gap:12px;align-items:center}.fpicked .fpic{width:72px;height:72px;font-size:30px}.fpicked .fpic img{max-height:72px}
+.fname{width:100%;font-size:18px;font-weight:700;border:1px solid transparent;background:none;color:inherit;padding:4px 6px;margin-left:-6px;border-radius:8px}.fname:hover,.fname:focus{border-color:var(--ar-line);background:var(--ar-card)}
+.srow .btn{justify-content:center}
+.sgroup h3{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.srow{display:grid;grid-template-columns:24px 1fr auto 40px;gap:10px;align-items:center;padding:10px 8px;border-top:1px solid var(--ar-line);cursor:pointer}.srow.on{background:var(--ar-soft)}.srow input,.pshop input{width:18px;height:18px;accent-color:var(--ar-accent);margin:0}
+.sname{min-width:0}.sname>.muted{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sprice{text-align:right;white-space:nowrap}.sprice .muted{display:block;font-size:11px}.sprice b.low{color:var(--ar-green)}
+.srest{border-top:1px solid var(--ar-line);padding-top:10px;font-size:13px}.srest .pshops{margin-top:6px}
+.fbarx{position:sticky;bottom:44px;z-index:3;display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;border:1px solid var(--ar-line);box-shadow:0 6px 24px rgba(0,0,0,.18);font-size:13px}.fbarx #f_follow{margin-left:auto;font-size:16px;padding:11px 20px}.fbarx .wmax input{width:84px}
+.fdone{text-align:center;padding:32px 16px}.fdone .big{font-size:46px}
+.more{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}.mtile{display:flex;flex-direction:column;gap:4px;text-align:left;background:var(--ar-card);border:1px solid var(--ar-line);border-radius:14px;padding:14px;cursor:pointer}.mtile:hover{border-color:var(--ar-accent)}.mtile .muted{font-size:13px}
+@media(max-width:640px){.fhero{margin-top:3vh}.fhero h2{font-size:24px}.addq #f_go .lbl{display:none}.fgrid{grid-template-columns:repeat(2,1fr)}.fpic{height:104px}.fpicked{grid-template-columns:56px 1fr}.fpicked .fpic{width:56px;height:56px}.fpicked .btn{grid-column:1/-1;justify-self:start}
+.srow{grid-template-columns:22px 1fr auto 34px;gap:8px}.srow .btn{padding:5px 8px}.fbarx{gap:8px;padding:10px 12px}.fbarx #f_follow{margin-left:0;width:100%;justify-content:center}}
 .pshops{display:flex;flex-wrap:wrap;gap:6px}.pshop{display:inline-flex;gap:6px;align-items:center;padding:5px 10px;border-radius:99px;border:1px solid var(--ar-line);background:var(--ar-card);cursor:pointer;font-size:13px}
 .pshop.on{border-color:var(--ar-green);background:color-mix(in srgb,var(--ar-green) 12%,var(--ar-card))}.pshop input{margin:0}
 .clist{display:flex;flex-direction:column;gap:8px;margin-top:10px}.crow{display:grid;grid-template-columns:52px minmax(0,1fr) auto auto;gap:12px;align-items:center;padding:8px;border:1px solid var(--ar-line);border-radius:12px;background:var(--ar-card)}
@@ -498,11 +520,23 @@ details[open] .dfhint{display:none}.wsg{display:grid;grid-template-columns:max-c
 // labels are English source strings, translated with t() when rendered
 
 const SECTIONS = {
-  prices: { label: "🏷️ Prices", hint: "your products and their deals", subs: [["today", "Today"], ["confirm", "To confirm"], ["all", "All products"], ["dset", "Deal settings"]] },
+  find: { label: "🔎 Search", hint: "find something and follow it", subs: [["search", "Search"]] },
+  prices: { label: "👁 My items", hint: "prices, finds and deals", subs: [["all", "Watch list"], ["confirm", "To confirm"], ["today", "Deals"], ["dset", "Deal settings"]] },
   overview: { label: "📊 Overview", hint: "what it all costs", subs: [["cost", "Cost"], ["shops", "Shops"]] },
   log: { label: "📜 Logbook", hint: "checks, prices, errors", subs: [["all", "Everything"], ["checks", "Shop checks"], ["errors", "Open errors"]] },
-  manage: { label: "⚙️ Manage", hint: "add, import, shops, settings", subs: [["add", "Add"], ["import", "Import"], ["links", "Link check"], ["notify", "Notifications"], ["shops", "Shops & jobs"], ["lab", "Parser lab"], ["settings", "Settings"], ["userscript", "Userscript"], ["backup", "Backup"], ["legal", "Legal"], ["about", "About ARGUS"]] },
+  manage: { label: "⚙️ More", hint: "settings, shops, logbook", subs: [["menu", "More"], ["import", "Import"], ["links", "Link check"], ["notify", "Notifications"], ["shops", "Shops & jobs"], ["lab", "Parser lab"], ["settings", "Settings"], ["userscript", "Userscript"], ["backup", "Backup"], ["legal", "Legal"], ["about", "About ARGUS"]] },
 };
+const NAV = ["find", "prices", "manage"];            // what you see at the top; overview and logbook are under More
+// everything under More, in groups: [page, name, what it is for]
+const MORE = [
+  { label: "Shops and settings", items: [["manage/settings", "Settings", "Language, country, how often prices are checked, Google Shopping, shops on or off"], ["manage/shops", "Shops & jobs", "How every shop is doing, and shop settings"], ["manage/notify", "Notifications", "When and where you get a message"]] },
+  { label: "Insight", items: [["overview/cost", "Cost", "What everything you follow costs together"], ["overview/shops", "Compare shops", "Which shop is cheapest most often"], ["log/all", "Logbook", "Everything ARGUS did"], ["log/checks", "Shop checks", "When every price was checked"], ["log/errors", "Open errors", "Prices that could not be fetched"]] },
+  { label: "Your data", items: [["manage/import", "Import", "Many products at once, from a spreadsheet"], ["manage/backup", "Backup", "Keep a copy or restore one"]] },
+  { label: "When a shop is difficult", items: [["manage/userscript", "Userscript", "Let your own browser read the prices"], ["manage/links", "Link check", "Doubtful links to approve or replace"], ["manage/lab", "Parser lab", "Test how a page is read"]] },
+  { label: "About", items: [["manage/about", "About ARGUS", "What it is and who makes it"], ["manage/legal", "Legal", "The terms, and withdrawing them"]] },
+];
+const COUNTRY_CHOICES = [["benl", "Belgium and the Netherlands"], ["be", "Belgium"], ["nl", "Netherlands"]];
+const REGION_LABELS = { be: "🇧🇪 Belgian shops", nl: "🇳🇱 Dutch shops", amazon: "📦 Amazon", other: "🌍 Other shops" };
 
 class ArgusPanel extends HTMLElement {
   // ---------------------------------------------------------------- derived
@@ -569,11 +603,13 @@ class ArgusPanel extends HTMLElement {
       s.offers_live > 1 && s.shop_spread >= 5 ? `<span class="badge blue" title="${esc(t("The cheapest shop is {pct}% below the dearest one", { pct: Math.round(s.shop_spread) }))}">⇅ ${Math.round(s.shop_spread)}%</span>` : "",
     ].join("");
   }
-  /** Go to Manage → Add. */
+  /** Go to the search page (with something to search for already filled in). */
   goAdd(prefill = null) {
-    const s = this.state;
-    s.section = "manage"; s.sub.manage = "add"; s.addPrefill = prefill;
+    const s = this.state, q = prefill && (prefill.url || prefill.ean || prefill.name);
+    s.section = "find"; s.find.done = null;
     this.closeDialog(true); this.resetFilters(); this.persist(); this.render(true);
+    if (q) this.startSearch(q);
+    else { const i = this.shadowRoot.getElementById("f_q"); if (i) i.focus(); }
     try { this.scrollIntoView({ block: "start" }); } catch (e) { /* ignore */ }
   }
   card(s, i = 0) {
@@ -591,7 +627,7 @@ class ArgusPanel extends HTMLElement {
       <div class="m">${status}${s.target_price ? ` · 🎯 ${EUR0(s.target_price)}` : ""}</div>
       ${spark(s.spark)}</div>`;
   }
-  /** The first "card" of a grid: a big + that opens Manage → Add. */
+  /** The first "card" of a grid: a big + that opens the search page. */
   addTile() {
     return `<div class="card addtile" data-addtile="1" role="button" tabindex="0" title="${esc(t("Add a product"))}"><span class="plus">＋</span><b>${t("Add a product")}</b></div>`;
   }
@@ -605,7 +641,7 @@ class ArgusPanel extends HTMLElement {
   // ---------------------------------------------------------------- PRICES
   vToday() {
     const all = this.products, list = this.filtered(all);
-    if (!all.length) return this.emptyState("👁", t("No products yet. Paste the address of a product page: ARGUS reads it and looks the same product up at the other shops."), `<button class="btn" data-goto="manage/add">＋ ${t("Add a product")}</button> <button class="btn ghost" data-goto="manage/import">⇪ ${t("Import products")}</button>`);
+    if (!all.length) return this.emptyState("👁", t("You don't follow anything yet. Search for what you want, tick the shops, and ARGUS watches the price."), `<button class="btn" data-goto="find/search">🔎 ${t("Search for something")}</button> <button class="btn ghost" data-goto="manage/import">⇪ ${t("Import products")}</button>`);
     const deals = this.sorted(list.filter((s) => this.isDeal(s)), this.state.f.sort || "score");
     const top = deals[0];
     const lows = list.filter((s) => s.is_all_time_low).length, targets = list.filter((s) => s.target_hit).length, dropped = list.filter((s) => (s.change_7d ?? 0) <= -3);
@@ -623,7 +659,7 @@ class ArgusPanel extends HTMLElement {
     const bar = this.filterBar({ list: all, sorts: [["score", "Deal score"], ["discount", "Highest discount"], ["price", "Lowest price"], ["drop", "Biggest drop"], ["spread", "Biggest difference between shops"], ["deal_new", "Latest deal notification"]] });
     return `${this.banner()}${kpis}${bar}<div id="results" data-fn="rToday"><div class="cols"><div>${main}</div><aside>${this.timeline()}</aside></div></div>`;
   }
-  /** Prices → Today without the filters above (typing in the search box keeps its focus). */
+  /** My items → Deals without the filters above (typing in the search box keeps its focus). */
   rToday() {
     this._todayResults = true;
     try { return this.vToday(); } finally { this._todayResults = false; }
@@ -703,7 +739,7 @@ class ArgusPanel extends HTMLElement {
     root.querySelectorAll(".wask[data-goto]").forEach((el) => { el.onclick = (e) => { e.stopPropagation(); const [a, b] = el.dataset.goto.split("/");
       this.state.section = a; this.state.sub[a] = b; this.closeDialog(true); this.resetFilters(); this.persist(); this.render(true); }; });
   }
-  /** Prices → To confirm: everywhere ARGUS met a product, waiting for your yes or no. */
+  /** My items → To confirm: everywhere ARGUS met a product, waiting for your yes or no. */
   vConfirm() {
     const list = this.products.filter((p) => (p.candidates || []).length);
     const how = { ean: "▥ " + t("found by barcode"), name: "🔤 " + t("found by name"), web: "🌐 " + t("found by web search"), agg: "⚖ " + t("found at a price-comparison site"),
@@ -731,12 +767,12 @@ class ArgusPanel extends HTMLElement {
       });
     }));
   }
-  /** Prices → Deal settings: when does a price count as a deal? */
+  /** My items → Deal settings: when does a price count as a deal? */
   vDealSettings() {
     const st = this.state.settings;
     if (!st) { this.loadSettings().then(() => { if (this.state.section === "prices" && this.state.sub.prices === "dset") this.renderContent(); }); return `<div class="skel" style="height:240px"></div>`; }
     return `<div class="panel"><h3>🎚️ ${t("When is it a deal?")}</h3>
-      <p>${t("A price counts as a deal when one of these is true. Deals show under Today, in the ticker and in your notifications.")}</p>
+      <p>${t("A price counts as a deal when one of these is true. Deals show under My items → Deals, in the ticker and in your notifications.")}</p>
       <div class="form"><label>${t("Deal score at least")} <b id="df_scorev">${st.deal_min_score}</b><input id="df_score" type="range" min="10" max="100" step="5" value="${st.deal_min_score}"></label>
         <label>${t("Discount at least")} <b id="df_thrv">${st.discount_threshold}%</b><input id="df_thr" type="range" min="5" max="70" step="5" value="${st.discount_threshold}"></label></div>
       <label class="chk" style="display:flex;gap:8px;margin:8px 0"><input type="checkbox" id="df_atl" ${st.deal_atl ? "checked" : ""}> ${t("The lowest price so far counts as a deal")}</label>
@@ -756,7 +792,7 @@ class ArgusPanel extends HTMLElement {
   // ---------------------------------------------------------------- OVERVIEW
   vCost() {
     const sum = this.state.data.summary, c = this.state.coll || { series: [] };
-    if (!this.products.length) return this.emptyState("📊", t("The overview appears as soon as you track products."), `<button class="btn" data-goto="manage/add">＋ ${t("Add a product")}</button>`);
+    if (!this.products.length) return this.emptyState("📊", t("The overview appears as soon as you track products."), `<button class="btn" data-goto="find/search">＋ ${t("Add a product")}</button>`);
     const days = this.state.range, cut = days ? Date.now() / 1000 - days * 86400 : 0;
     const pts = (c.series || []).filter((p) => p.t >= cut).map((p) => [p.t, p.cost]);
     const cats = Object.entries(sum.by_category || {}).filter(([, v]) => v.cost > 0 || v.products).sort((a, b) => b[1].cost - a[1].cost);
@@ -770,71 +806,107 @@ class ArgusPanel extends HTMLElement {
   }
   vShopsOverview() {
     const st = this.state.data.retailer_stats || {}, rows = Object.entries(st).filter(([, r]) => r.offers).sort((a, b) => b[1].cheapest - a[1].cheapest);
-    if (!this.products.length) return this.emptyState("🏪", t("The overview appears as soon as you track products."), `<button class="btn" data-goto="manage/add">＋ ${t("Add a product")}</button>`);
+    if (!this.products.length) return this.emptyState("🏪", t("The overview appears as soon as you track products."), `<button class="btn" data-goto="find/search">＋ ${t("Add a product")}</button>`);
     return `<div class="panel"><h3>🏪 ${t("Which shop is the cheapest most often?")}</h3>${rows.length ? bars(rows.map(([k, r]) => ({ label: r.label, value: r.cheapest })), { fmt: INT }) : `<p>${t("No prices yet.")}</p>`}</div>
       <div class="panel tscroll"><table class="tbl"><tr><th>${t("Shop")}</th><th class="num">${t("Products")}</th><th class="num">${t("Cheapest")}</th><th class="num">${t("Errors")}</th><th>${t("Last price")}</th></tr>
       ${rows.map(([k, r]) => `<tr class="click shop" data-shop="${esc(k)}"><td><b>${esc(r.label)}</b>${r.paused_hours > 0 ? ` <span class="lk suspect">⏸</span>` : ""}</td><td class="num">${r.ok}/${r.offers}</td><td class="num">${r.cheapest}</td><td class="num ${r.errors ? "err" : ""}">${r.errors || "–"}</td><td>${r.last_ok ? ago(r.last_ok) : "–"}</td></tr>`).join("")}</table></div>`;
   }
 
-  // ---------------------------------------------------------------- MANAGE → add / import
-  vAdd() {
-    const pre = this.state.addPrefill || {}, pv = this.state.addPreview;
-    const q = pre.url || pre.ean || pre.name || (pv && pv.q) || "";
-    return `<div class="panel"><h3>＋ ${t("Add a product")}</h3>
-      <p>${t("Paste the address of a product page, type a name or scan/type a barcode (EAN/ISBN). ARGUS looks it up: from a name it finds the barcode, from a barcode the name, and then it suggests which of your shops to watch for this kind of product.")}</p>
-      <div class="addq"><input id="a_q" autocomplete="off" placeholder="${t("https://… or Sony WH-1000XM5 or 4548736132580")}" value="${esc(q)}"><button class="btn" id="a_look">🔎 ${t("Look up")}</button></div>
-      <div id="a_kind" class="muted" style="font-size:12px;margin-top:4px"></div>
-      <div id="a_preview">${pv && pv.res ? this.previewHtml(pv.res) : ""}</div><div id="a_result"></div></div>`;
+  // ---------------------------------------------------------------- MORE
+  vMore() {
+    return MORE.map((g) => `<h2 class="sec">${t(g.label)}</h2><div class="more">${g.items.map(([p, l, d]) => { const [a, b] = p.split("/"); return `<button class="mtile" data-goto="${p}"><b>${t(l)}${this.subCount(a, b)}</b><span class="muted">${t(d)}</span></button>`; }).join("")}</div>`).join("");
   }
-  /** What ARGUS found before adding: who the product is, and which shops to watch (suggested by its kind). */
-  previewHtml(r) {
-    const d = this.state.data, cats = d.categories, steps = d.alert_steps || [10, 20, 30, 40, 50];
-    const pv = this.state.addPreview, chosen = pv.chosen || (pv.chosen = new Set(r.shops.filter((x) => x.suggested).map((x) => x.id)));
-    const shop = (x) => `<label class="pshop ${chosen.has(x.id) ? "on" : ""}"><input type="checkbox" class="a_shop" value="${esc(x.id)}" ${chosen.has(x.id) ? "checked" : ""}> ${esc(x.label)}${x.found ? ` <span class="ok" title="${esc(t("Found there already"))}">✓${x.price != null ? " " + EUR(x.price) : ""}</span>` : ""}</label>`;
-    const sug = r.shops.filter((x) => x.suggested), rest = r.shops.filter((x) => !x.suggested);
-    const eanNote = r.ean ? (r.ean_sure ? `✓ ${t("barcode {ean}", { ean: r.ean })}` : `⚠ ${t("barcode {ean} (not sure yet: only one page)", { ean: r.ean })}`) : `⚠ ${t("no barcode found yet: ARGUS keeps looking and searches by name meanwhile")}`;
-    const help = r.url ? this.detailsHtml(r) : "";
-    return `${help}<div class="preview"><div class="pid"><div class="img" style="width:96px;height:96px;display:grid;place-items:center">${this.img(r)}</div>
-        <div style="flex:1;min-width:0">${r.existing ? `<div class="muted" style="font-size:12px">${t("You already track this product: what you choose is added to it.")}</div>` : ""}
-          <div class="form" style="margin:0"><label style="grid-column:1/-1">${t("Name")}<input id="a_name" value="${esc(r.name || "")}"></label>
-          <label>${t("Barcode (EAN / ISBN)")}<input id="a_ean" inputmode="numeric" value="${esc(r.ean || "")}"></label>
-          <label>${t("Brand")}<input id="a_brand" value="${esc(r.brand || "")}"></label>
-          <label>${t("Type / model number")}<input id="a_mpn" value="${esc(r.mpn || "")}"></label>
-          <label>${t("Category")}<select id="a_cat">${Object.entries(cats).map(([k, v]) => `<option value="${esc(k)}" ${r.category === k ? "selected" : ""}>${CATEGORY_ICONS[k] || ""} ${esc(t(v))}</option>`).join("")}</select></label></div>
-          <div class="muted" style="font-size:12px;margin-top:4px">${[r.brand, eanNote, r.price != null ? EUR(r.price) : ""].filter(Boolean).join(" · ")}</div></div></div>
-      <h4 style="margin:14px 0 6px">🏪 ${t("Which shops should ARGUS watch?")}</h4>
-      <p class="muted" style="font-size:13px;margin:0 0 6px">${t("Suggested for {category}: the shops that sell this kind of product. Tick or untick as you like. Everywhere ARGUS finds the item it asks you first whether it is the same item; only then its price counts.", { category: `<b>${esc(this.catName(r.category))}</b>` })}</p>
-      <div class="pshops">${sug.map(shop).join("") || `<span class="muted">${t("no shops yet")}</span>`}</div>
-      ${rest.length ? `<details style="margin-top:6px"><summary class="muted" style="cursor:pointer">${t("Other shops ({n})", { n: rest.length })}</summary><div class="pshops" style="margin-top:6px">${rest.map(shop).join("")}</div></details>` : ""}
-      <h4 style="margin:14px 0 6px">🔔 ${t("When do you want to hear about it?")}</h4>
-      <div class="form" style="margin:0"><label>${t("Max. price")} (€)<input id="a_target" type="text" inputmode="decimal" autocomplete="off" data-money placeholder="${t("optional: you get a message at or below it")}"></label>
-        <div style="grid-column:span 2"><div class="muted" style="font-size:13px;margin-bottom:4px">${t("Tell me when it is suddenly cheaper than usual")}</div><div class="walerts">${steps.map((p) => `<button class="walert ${pv.alert === p ? "on" : ""}" data-aalert="${p}" style="--c:${alertTone(p)}" type="button">−${p}%</button>`).join("")}</div></div>
-        <label>${t("Priority")}<select id="a_prio">${[0, 1, 2, 3].map((p) => `<option value="${p}">${p ? "★".repeat(p) : "–"}</option>`).join("")}</select></label></div>
-      <div style="margin-top:12px"><button class="btn" id="a_go">＋ ${t("Add and watch")}</button> <button class="btn ghost" id="a_reset" type="button">${t("Start again")}</button></div></div>`;
+
+  // ---------------------------------------------------------------- SEARCH: search → pick the item → tick the shops → follow
+  vFind() {
+    const f = this.state.find, ss = (this.state.data || {}).shop_settings || {}, v = f.view;
+    if (!ss.ready) return `<div class="fhero"><h2>${t("What are you looking for?")}</h2><p class="muted">${t("One step first: choose which shops ARGUS may visit for you.")}</p><button class="btn" id="f_start">${t(ss.imported ? "Read and accept" : "Choose the shops")} →</button></div>`;
+    return `<div class="${v || f.done ? "ftop" : "fhero"}">${v || f.done ? "" : `<h2>${t("What are you looking for?")}</h2>`}
+      <form class="addq" id="f_form"><input id="f_q" type="search" autocomplete="off" enterkeyhint="search" aria-label="${t("What are you looking for?")}" placeholder="${t("Name, barcode or link of a product")}" value="${esc(f.q)}"><button class="btn" id="f_go" type="submit">🔎 <span class="lbl">${t("Search")}</span></button></form>
+      ${v || f.done ? "" : `<p class="muted">${t("Pick the item, tick the shops, done. ARGUS searches Google Shopping, Tweakers, Kieskeurig and the shops themselves.")}</p>${this.standardHint(ss)}`}</div>
+      <div id="f_body">${this.findBody()}</div><div id="f_bar">${this.followBar()}</div>`;
   }
-  /** The page could not be read (or too little is known to search surely): ask for the details, or for the page source. */
-  detailsHtml(r) {
-    const pv = this.state.addPreview || {}, dt = pv.details || {};
-    const open = r.needs_details;
-    return `<details class="panel needs" ${open ? "open" : ""} style="margin-top:12px;${open ? "border-color:var(--ar-yellow)" : ""}">
-      <summary style="cursor:pointer;font-weight:600">${open ? "⚠️ " + t("ARGUS could not read enough from this page") : "✎ " + t("Add details or the page source")}</summary>
-      ${r.error ? `<p class="err" style="font-size:13px">${esc(tx(r.error))}</p>` : ""}
-      <p style="font-size:13px">${t("The more ARGUS knows, the surer it finds the same item elsewhere. The barcode (EAN) is the best: it is the same in every shop. Fill in what you know (often on the page under “specifications”), or give the page source.")}</p>
-      <div class="form"><label>${t("Barcode (EAN / ISBN)")}<input id="d_ean" inputmode="numeric" value="${esc(dt.ean || "")}" placeholder="4548736132580"></label>
-        <label>${t("Product name")}<input id="d_name" value="${esc(dt.name || "")}" placeholder="Sony WH-1000XM5"></label>
+  /** Shops that come with ARGUS but are not in your settings yet (all Amazon sites, for example). */
+  standardHint(ss) {
+    let off = false; try { off = localStorage.getItem("argus_std_hint") === String(ss.standard_missing); } catch (e) { /* ignore */ }
+    return ss.standard_missing && !off ? `<div class="fnote">＋ ${t("{n} standard shops are not in your list yet, such as the other Amazon sites.", { n: ss.standard_missing })} <a id="f_std">${t("Add them")} →</a> <a id="f_stdx" class="muted">${t("No thanks")}</a></div>` : "";
+  }
+  findBody() {
+    const f = this.state.find, v = f.view;
+    if (f.done) return this.followedHtml(f.done);
+    if (!v) return "";
+    if (v.needs_details) return this.detailsHtml(v);
+    const err = v.error ? `<div class="panel err">⚠️ ${esc(tx(v.error))}</div>` : "";
+    return err + (v.stage === "shops" ? this.shopsHtml(v) : this.itemsHtml(v));
+  }
+  /** Step 1: what the sources found, as pictures to pick from. */
+  itemsHtml(v) {
+    const mark = { busy: `<span class="spin"></span>`, ok: "✓", none: "–", failed: "⚠" };
+    const src = `<div class="fsrc">${v.sources.map((x) => `<span class="${x.state}" title="${esc(x.error ? tx(x.error) : "")}">${mark[x.state]} ${esc(x.name)}</span>`).join("")}</div>`;
+    const ss = this.state.data.shop_settings || {};
+    const google = !ss.google && v.sources.some((x) => /google/i.test(x.id) && x.state === "failed")
+      ? `<div class="fnote">ⓘ ${t("Google refuses searches that don't come from a browser. With your own free key Google Shopping does take part.")} <a data-goto="manage/settings">${t("Set it up")} →</a></div>` : "";
+    if (!v.items.length) return v.busy ? `<p class="fstate"><span class="spin"></span> ${t("Searching…")}</p>${src}` : `${this.emptyState("🔍", t("Nothing found. Try fewer words, or paste the link of the product at any shop."))}${src}${google}`;
+    return `<h2 class="sec">${t("Which one is it?")} ${v.busy ? `<span class="spin"></span>` : ""}</h2>
+      <div class="fgrid">${v.items.map((i) => `<button class="fitem" data-pick="${esc(i.id)}"><span class="fpic">${i.image ? `<img src="${esc(thumb(i.image, 320))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.replaceWith('📦')">` : "📦"}</span><b>${esc(i.title)}</b><span class="fp">${i.price != null ? t("from {price}", { price: EUR(i.price) }) : ""}</span><span class="muted">${esc(i.sources.join(" · "))}</span></button>`).join("")}</div>${src}${google}`;
+  }
+  /** Step 2: the shops ARGUS proposes, to tick. */
+  shopsHtml(v) {
+    const f = this.state.find, p = v.product || {}, isOn = (x) => f.ticked.has(x.id);
+    const has = (x) => x.state === "found" || x.state === "maybe", prices = v.shops.filter((x) => has(x) && x.sure && x.price != null).map((x) => x.price), low = Math.min(...prices);
+    const money2 = (x) => `${{ GBP: "£" }[x.foreign[1]] || x.foreign[1] + " "}${x.foreign[0].toFixed(2)}`;
+    const row = (x) => `<label class="srow ${isOn(x) ? "on" : ""}"><input type="checkbox" data-tick="${esc(x.id)}" ${isOn(x) ? "checked" : ""}>
+        <span class="sname"><b>${esc(x.name)}</b>${x.new ? ` <span class="abadge">${t("new shop")}</span>` : ""}${x.sure ? "" : ` <span class="lk suspect">${t(x.url ? "looks alike: check it" : "price only, page not found")}</span>`}<span class="muted">${esc(x.title || "")}</span></span>
+        <span class="sprice">${x.price != null ? `<b class="${x.price === low ? "low" : ""}">${EUR(x.price)}</b>${x.via ? cssMark(x.via) : ""}${x.foreign ? `<span class="muted" title="${esc(t("Without shipping and import costs"))}">${money2(x)} ⓘ</span>` : ""}` : `<span class="muted">${t("no price")}</span>`}</span>
+        ${x.url ? `<a class="btn ghost sm" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" title="${esc(t("Look at the page"))}">↗</a>` : "<span></span>"}</label>`;
+    const chip = (x) => x.state === "busy" ? `<span class="pshop"><span class="spin"></span> ${esc(x.name)}</span>`
+      : `<label class="pshop ${isOn(x) ? "on" : ""}" title="${esc(x.error ? tx(x.error) : "")}"><input type="checkbox" data-tick="${esc(x.id)}" ${isOn(x) ? "checked" : ""}> ${esc(x.name)}${x.state === "failed" ? " ⚠" : ""}</label>`;
+    const groups = Object.entries(REGION_LABELS).map(([reg, label]) => {
+      const list = v.shops.filter((x) => x.region === reg), rows = list.filter(has), rest = list.filter((x) => !has(x) && (x.state === "busy" || !x.new));
+      if (!list.length || !(rows.length + rest.length)) return "";
+      return `<section class="panel sgroup"><h3>${t(label)} <span class="hsp"></span>${rows.length ? `<button class="btn ghost sm" type="button" data-tickall="${reg}">${t(rows.every(isOn) ? "None" : "Tick all")}</button>` : ""}</h3>${rows.map(row).join("")}
+        ${rest.length ? `<div class="srest"><span class="muted">${t(rest.some((x) => x.state === "busy") ? "Still looking at:" : "Not found here. Tick a shop to let ARGUS keep looking there:")}</span><div class="pshops">${rest.map(chip).join("")}</div></div>` : ""}</section>`;
+    }).join("");
+    const n = v.shops.filter(has).length;
+    return `<div class="panel fpicked"><span class="fpic">${p.image ? `<img src="${esc(thumb(p.image, 320))}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith('📦')">` : "📦"}</span>
+        <div><input id="f_name" class="fname" aria-label="${t("Name")}" title="${esc(t("You can change the name"))}" value="${esc(f.name ?? p.name ?? "")}"><div class="muted">${[p.brand, p.ean ? t("barcode {ean}", { ean: p.ean }) : ""].filter(Boolean).map(esc).join(" · ")}</div></div>
+        ${v.items.length ? `<button class="btn ghost sm" id="f_back" type="button">‹ ${t("Another item")}</button>` : ""}</div>
+      <h2 class="sec">${t("Tick the shops to keep an eye on")} <span class="n">${v.busy ? `<span class="spin"></span> ${t("{n} found so far", { n })}` : t("{n} found", { n })}</span></h2>${groups}`;
+  }
+  /** Always in reach at the bottom while you tick: how many shops, your maximum price, the alert, and Follow. */
+  followBar() {
+    const f = this.state.find, v = f.view;
+    if (!v || v.stage !== "shops" || v.needs_details || !v.shops.length) return "";
+    const steps = this.state.data.alert_steps || [10, 20, 30, 40, 50];
+    return `<div class="panel fbarx"><label class="wmax">${t("Max. price")} € <input id="f_target" type="text" inputmode="decimal" autocomplete="off" data-money value="${esc(f.target)}" placeholder="${t("optional")}"></label>
+      <div><span class="muted">${t("Tell me when it is cheaper than usual by")}</span> <span class="walerts">${steps.map((x) => `<button class="walert ${f.alert === x ? "on" : ""}" data-falert="${x}" style="--c:${alertTone(x)}" type="button">${x}%</button>`).join("")}</span></div>
+      <button class="btn" id="f_follow" type="button" ${f.ticked.size ? "" : "disabled"}>${this.followLabel()}</button></div>`;
+  }
+  followLabel() { const n = this.state.find.ticked.size; return `👁 ${n ? t(n === 1 ? "Follow at {n} shop" : "Follow at {n} shops", { n }) : t("Tick at least one shop")}`; }
+  followedHtml(r) {
+    return `<div class="panel fdone"><div class="big">✅</div><h2>${esc(r.name)}</h2><p>${t(r.followed === 1 ? "ARGUS now watches it at {n} shop." : "ARGUS now watches it at {n} shops.", { n: r.followed })}${r.searching ? " " + t("At {n} of them it is still looking for the page; what it finds is asked to you first.", { n: r.searching }) : ""}</p>
+      <button class="btn" data-goto="prices/all">👁 ${t("To my items")}</button> <button class="btn ghost" id="f_again" type="button">🔎 ${t("Search for something else")}</button></div>`;
+  }
+  /** The page could not be read: ask for the details, or for the page source. */
+  detailsHtml(v) {
+    const f = this.state.find, dt = f.details || {};
+    return `<div class="panel needs" style="border-color:var(--ar-yellow)"><h3>⚠️ ${t("ARGUS could not read this page")}</h3>
+      ${v.error ? `<p class="err" style="font-size:13px">${esc(tx(v.error))}</p>` : ""}
+      <p>${t("Fill in what it is; the barcode (EAN) is the surest, the name is enough.")}</p>
+      <div class="form"><label>${t("Product name")}<input id="d_name" value="${esc(dt.name || "")}" placeholder="Sony WH-1000XM5"></label>
+        <label>${t("Barcode (EAN / ISBN)")}<input id="d_ean" inputmode="numeric" value="${esc(dt.ean || "")}" placeholder="4548736132580"></label>
         <label>${t("Brand")}<input id="d_brand" value="${esc(dt.brand || "")}" placeholder="Sony"></label>
-        <label>${t("Type / model number")}<input id="d_mpn" value="${esc(dt.mpn || "")}" placeholder="WH1000XM5B"></label>
-        <label>${t("Product number at this shop")}<input id="d_sku" value="${esc(dt.sku || "")}" placeholder="9300000123456789"></label></div>
-      <h4 style="margin:12px 0 4px">📄 ${t("Or give the page source")}</h4>
-      <ol style="font-size:13px;margin:0 0 8px;padding-left:20px">
+        <label>${t("Type / model number")}<input id="d_mpn" value="${esc(dt.mpn || "")}" placeholder="WH1000XM5B"></label></div>
+      <details style="margin:12px 0"><summary class="muted" style="cursor:pointer">📄 ${t("Or give the page source")}</summary>
+      <ol style="font-size:13px;margin:8px 0;padding-left:20px">
         <li>${t("Open the product page in your browser on a computer.")}</li>
         <li>${t("Press Ctrl+U (Mac: ⌥⌘U), or right-click on the page → “View page source”.")}</li>
         <li>${t("In the tab that opens: Ctrl+A (select all), Ctrl+C (copy), and paste it below with Ctrl+V.")}</li>
         <li>${t("Or save the page: Ctrl+S → “Webpage, HTML only” → choose that file below.")}</li></ol>
       <p class="muted" style="font-size:12px;margin:0 0 6px">${t("The page source stays on your Home Assistant; ARGUS only reads the product details from it (name, barcode, brand, model, price, picture).")}</p>
-      <textarea id="d_src" rows="4" style="width:100%;box-sizing:border-box;font-family:monospace;font-size:12px" placeholder="&lt;!DOCTYPE html&gt;…">${esc(pv.html ? t("(page source pasted: {kb} KB)", { kb: Math.round(pv.html.length / 1024) }) : "")}</textarea>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px"><label class="btn ghost sm" style="cursor:pointer">📂 ${t("Choose the saved page (.html)")}<input type="file" id="d_file" accept=".html,.htm,text/html" hidden></label>
-        <button class="btn" id="d_go" type="button">🔎 ${t("Look up again")}</button></div></details>`;
+      <textarea id="d_src" rows="4" style="width:100%;box-sizing:border-box;font-family:monospace;font-size:12px" placeholder="&lt;!DOCTYPE html&gt;…">${esc(f.html ? t("(page source pasted: {kb} KB)", { kb: Math.round(f.html.length / 1024) }) : "")}</textarea>
+      <label class="btn ghost sm" style="cursor:pointer;margin-top:6px">📂 ${t("Choose the saved page (.html)")}<input type="file" id="d_file" accept=".html,.htm,text/html" hidden></label></details>
+      <button class="btn" id="d_go" type="button">🔎 ${t("Find the shops")}</button></div>`;
   }
   /** A page source rides in one websocket message (Home Assistant takes at most 4 MB): drop what never holds product
    *  details (comments, styles, pictures; then scripts other than JSON data) until it fits, else null. */
@@ -845,79 +917,110 @@ class ArgusPanel extends HTMLElement {
     if (!fits(h)) h = h.replace(/<script(?![^>]*json)[^>]*>[\s\S]*?<\/script>/gi, "");
     return fits(h) ? h : null;
   }
-  bindDetails(root, $) {
-    const s = this.state, pv = s.addPreview; if (!$("d_go")) return;
+  bindDetails(body) {
+    const f = this.state.find, $ = (id) => body.querySelector("#" + id); if (!$("d_go")) return;
     const src = $("d_src");
-    src.addEventListener("focus", () => { if (pv.html && src.value.startsWith("(")) src.value = ""; });
+    src.addEventListener("focus", () => { if (f.html && src.value.startsWith("(")) src.value = ""; });
     $("d_file").addEventListener("change", async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      if (f.size > 5_000_000) return this.toast(t("The file is too large (at most {mb} MB).", { mb: 5 }), "err");
-      pv.html = this.slimSource(await f.text());
-      if (!pv.html) return this.toast(t("The file is too large (at most {mb} MB).", { mb: 3 }), "err");
-      src.value = t("(page source pasted: {kb} KB)", { kb: Math.round(pv.html.length / 1024) });
+      const file = e.target.files[0]; if (!file) return;
+      if (file.size > 5_000_000) return this.toast(t("The file is too large (at most {mb} MB).", { mb: 5 }), "err");
+      f.html = this.slimSource(await file.text());
+      if (!f.html) return this.toast(t("The file is too large (at most {mb} MB).", { mb: 3 }), "err");
+      src.value = t("(page source pasted: {kb} KB)", { kb: Math.round(f.html.length / 1024) });
     });
     $("d_go").addEventListener("click", () => {
-      const v = (id) => ($(id) || {}).value?.trim?.() || "";
-      if (src.value && !src.value.startsWith("(")) pv.html = this.slimSource(src.value);
-      if (src.value && !pv.html) return this.toast(t("The file is too large (at most {mb} MB).", { mb: 3 }), "err");
-      pv.details = { name: v("d_name"), brand: v("d_brand"), mpn: v("d_mpn"), sku: v("d_sku"), ean: v("d_ean").replace(/\D/g, "") };
-      if (pv.details.ean && !/^\d{8,14}$/.test(pv.details.ean)) return this.toast(t("The barcode (EAN/ISBN) is not valid."), "err");
-      this.busy($("d_go"), t("Looking it up… (a few shops and comparison sites)"), async () => {
-        const details = Object.fromEntries(Object.entries(pv.details).filter(([, x]) => x));
-        const res = await this._hass.callWS({ type: "argus/product/preview", url: pv.res.url, html: pv.html || "", details });
-        pv.res = res; pv.chosen = null;
-        $("a_preview").innerHTML = this.previewHtml(res); this.bindPreview(root, $);
-        if (!res.needs_details) this.toast(t("Thanks, that is enough to search surely."), "ok");
-      });
+      if (src.value && !src.value.startsWith("(")) f.html = this.slimSource(src.value);
+      if (src.value && !f.html) return this.toast(t("The file is too large (at most {mb} MB).", { mb: 3 }), "err");
+      const val = (id) => $(id).value.trim();
+      f.details = { name: val("d_name"), brand: val("d_brand"), mpn: val("d_mpn"), ean: val("d_ean").replace(/\D/g, "") };
+      if (f.details.ean && !/^\d{8,14}$/.test(f.details.ean)) return this.toast(t("The barcode (EAN/ISBN) is not valid."), "err");
+      if (!f.html && !f.details.name && !f.details.ean) return this.toast(t("Fill in the name or the barcode."), "err");
+      this.startSearch(f.view.query, { html: f.html || "", details: Object.fromEntries(Object.entries(f.details).filter(([, x]) => x)) });
     });
   }
-  bindAdd(root, $) {
-    const s = this.state, qi = $("a_q"); if (!qi) return;
-    const kind = (v) => (/^https?:\/\//i.test(v) ? "url" : /^\d[\d\s-]{6,16}\d$/.test(v) ? "ean" : v ? "name" : "");
-    const showKind = () => { const k = kind(qi.value.trim()); $("a_kind").textContent = { url: "🔗 " + t("a product page"), ean: "▥ " + t("a barcode: ARGUS looks up the name"), name: "🔤 " + t("a name: ARGUS looks up the barcode") }[k] || ""; };
-    qi.addEventListener("input", showKind); showKind();
-    const look = () => {
-      const v = qi.value.trim(), k = kind(v);
-      if (!k) return this.toast(t("Enter the address of a product page, or at least a name."), "err");
-      this.busy($("a_look"), t("Looking it up… (a few shops and comparison sites)"), async () => {
-        const res = await this._hass.callWS({ type: "argus/product/preview", [k]: k === "ean" ? v.replace(/\D/g, "") : v });
-        s.addPreview = { q: v, res, chosen: null, alert: null }; s.addPrefill = null;
-        $("a_preview").innerHTML = this.previewHtml(res); this.bindPreview(root, $);
-      });
-    };
-    $("a_look").addEventListener("click", look);
-    qi.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); look(); } });
-    if (s.addPreview && s.addPreview.res) this.bindPreview(root, $);
-    if (s.addPrefill && !s.addPreview) setTimeout(look, 50);
+  ask(action, data = {}) { return this._hass.callWS({ type: "argus/search", action, ...data }); }
+  async startSearch(q, extra = null) {
+    const f = this.state.find, old = f.view;
+    q = String(q || "").trim(); if (!q) return;
+    if (old) this.ask("cancel", { session: old.id }).catch(() => {});
+    Object.assign(f, { q, view: null, ticked: new Set(), name: null, done: null, sourced: false }, extra ? {} : { details: null, html: "", target: "", alert: null });
+    const btn = this.shadowRoot.getElementById("f_go");
+    await this.busy(btn, "", async () => { f.view = await this.ask("start", { query: q, ...(extra || {}) }); });
+    this.showFind(true); this.pollFind();
   }
-  bindPreview(root, $) {
-    const s = this.state, pv = s.addPreview;
-    this.bindDetails(root, $);
-    root.querySelectorAll(".a_shop").forEach((c) => c.addEventListener("change", () => { c.checked ? pv.chosen.add(c.value) : pv.chosen.delete(c.value); c.closest(".pshop").classList.toggle("on", c.checked); }));
-    root.querySelectorAll("[data-aalert]").forEach((b) => b.addEventListener("click", () => { const p = +b.dataset.aalert; pv.alert = pv.alert === p ? null : p; root.querySelectorAll("[data-aalert]").forEach((x) => x.classList.toggle("on", +x.dataset.aalert === pv.alert)); }));
-    $("a_cat").addEventListener("change", (e) => {          // another kind of product: other suggested shops
-      const c = e.target.value, sc = s.data.shop_categories || {};
-      pv.res.category = c; pv.res.shops.forEach((x) => { const cs = sc[x.id] || []; x.suggested = x.found || !cs.length || cs.includes(c) || c === "other"; });
-      pv.chosen = null; $("a_preview").innerHTML = this.previewHtml(pv.res); this.bindPreview(root, $);
+  /** Ask the server every second how far the search is, and redraw only what changed. */
+  pollFind() {
+    clearTimeout(this._findT);
+    const f = this.state.find; if (!f.view || !f.view.busy) return;
+    const id = f.view.id;
+    this._findT = setTimeout(async () => {
+      let v; try { v = await this.ask("state", { session: id }); } catch (e) { if (f.view && f.view.id === id) { f.view = { ...f.view, busy: false, error: e.message || String(e) }; this.showFind(); } return; }
+      if (!f.view || f.view.id !== id) return;            // another search meanwhile
+      const changed = JSON.stringify(v) !== JSON.stringify(f.view);
+      f.view = v; if (changed) this.showFind();
+      this.pollFind();
+    }, 1000);
+  }
+  showFind(full = false) {
+    const f = this.state.find, v = f.view;
+    if (v && v.source_url && !f.sourced && v.shops.length) {     // the shop of your own link is ticked from the start
+      const own = v.shops.find((x) => x.url === v.source_url); if (own) { f.ticked.add(own.id); f.sourced = true; }
+    }
+    if (this.state.section !== "find") return;
+    if (full) return this.renderContent();
+    const body = this.shadowRoot.getElementById("f_body"), bar = this.shadowRoot.getElementById("f_bar"); if (!body) return;
+    const typing = this.shadowRoot.activeElement && this.shadowRoot.activeElement.id === "f_name";
+    const caret = typing ? this.shadowRoot.activeElement.selectionStart : 0;
+    body.innerHTML = this.findBody(); this.bindFindBody(body);
+    if (typing) { const i = body.querySelector("#f_name"); if (i) { i.focus(); i.setSelectionRange(caret, caret); } }
+    if (!bar.innerHTML !== !this.followBar()) { bar.innerHTML = this.followBar(); this.bindFollowBar(bar); } else this.syncFollow();
+  }
+  syncFollow() { const b = this.shadowRoot.getElementById("f_follow"); if (b) { b.disabled = !this.state.find.ticked.size; b.innerHTML = this.followLabel(); } }
+  bindFind(root, $) {
+    const f = this.state.find;
+    if ($("f_start")) $("f_start").onclick = () => this.openShopSettings();
+    if (!$("f_form")) return;
+    $("f_q").addEventListener("input", (e) => { f.q = e.target.value; });
+    $("f_form").addEventListener("submit", (e) => { e.preventDefault(); this.startSearch($("f_q").value); });
+    if ($("f_std")) $("f_std").onclick = () => this.openShopSettings("standard");
+    if ($("f_stdx")) $("f_stdx").onclick = () => { try { localStorage.setItem("argus_std_hint", String((this.state.data.shop_settings || {}).standard_missing)); } catch (e) { /* ignore */ } this.renderContent(); };
+    // one listener on the box: it stays while its content is redrawn every second
+    const body = $("f_body");
+    body.addEventListener("click", (e) => {
+      const pick = e.target.closest("[data-pick]"), all = e.target.closest("[data-tickall]");
+      if (pick) return this.busy(null, "", async () => { f.ticked = new Set(); f.name = null; f.view = await this.ask("pick", { session: f.view.id, item: pick.dataset.pick }); this.showFind(true); this.pollFind(); try { this.scrollIntoView({ block: "start" }); } catch (x) { /* ignore */ } });
+      if (all) {
+        const rows = f.view.shops.filter((x) => x.region === all.dataset.tickall && ["found", "maybe"].includes(x.state)), on = rows.every((x) => f.ticked.has(x.id));
+        rows.forEach((x) => (on ? f.ticked.delete(x.id) : f.ticked.add(x.id))); return this.showFind();
+      }
+      if (e.target.closest("#f_back")) return this.busy(null, "", async () => { f.view = await this.ask("back", { session: f.view.id }); f.ticked = new Set(); this.showFind(true); });
+      if (e.target.closest("#f_again")) { Object.assign(f, { done: null, view: null, q: "" }); this.renderContent(); const i = this.shadowRoot.getElementById("f_q"); if (i) i.focus(); }
     });
-    $("a_reset").addEventListener("click", () => { s.addPreview = null; this.renderContent(); });
-    $("a_go").addEventListener("click", () => {
-      const v = (id) => ($(id) || {}).value?.trim?.() || "", r = pv.res;
-      const d = { type: "argus/add_product", url: r.url || "", name: v("a_name") || r.name || "", category: v("a_cat"), shops: [...pv.chosen] };
-      if (v("a_ean")) d.ean = v("a_ean").replace(/\D/g, "");
-      d.brand = v("a_brand") || r.brand || undefined; d.mpn = v("a_mpn") || r.mpn || undefined;
-      if (r.image) d.image = r.image; if (r.sku) d.sku = r.sku; if (pv.html) d.html = pv.html;
-      for (const k of ["brand", "mpn"]) if (!d[k]) delete d[k];
-      if (v("a_target")) { const x = +money(v("a_target")); if (!(x > 0)) return this.toast(t("Invalid price"), "err"); d.target_price = x; }
-      if (pv.alert) d.alert_pct = pv.alert;
-      if (+v("a_prio")) d.priority = +v("a_prio");
-      if (!d.shops.length) return this.toast(t("Choose at least one shop."), "err");
-      if (!d.name) delete d.name;
-      this.busy($("a_go"), t("Adding…"), async () => {
-        const res = await this._hass.callWS(d);
-        s.addPreview = null; await this.load(); this.toast(t("Added: {name}", { name: (res.name || "").slice(0, 60) }), "ok");
-        const box = this.shadowRoot.getElementById("a_result"); if (box) { box.innerHTML = this.addedHtml(res); this.bindCards(box); }
-        const pvb = this.shadowRoot.getElementById("a_preview"); if (pvb) pvb.innerHTML = ""; const q = this.shadowRoot.getElementById("a_q"); if (q) q.value = "";
+    body.addEventListener("change", (e) => {
+      const c = e.target.closest("[data-tick]"); if (!c) return;
+      c.checked ? f.ticked.add(c.dataset.tick) : f.ticked.delete(c.dataset.tick);
+      c.closest("label").classList.toggle("on", c.checked); this.syncFollow();
+    });
+    this.bindFindBody(body); this.bindFollowBar($("f_bar"));
+  }
+  bindFindBody(body) {
+    const f = this.state.find, n = body.querySelector("#f_name");
+    if (n) n.addEventListener("input", () => { f.name = n.value; });
+    body.querySelectorAll("[data-goto]").forEach((el) => { el.onclick = () => { const [a, b] = el.dataset.goto.split("/"); this.state.section = a; this.state.sub[a] = b; if (a !== "find") f.done = null; this.persist(); this.render(true); }; });
+    this.bindDetails(body);
+  }
+  bindFollowBar(bar) {
+    const f = this.state.find, $ = (id) => bar.querySelector("#" + id); if (!$("f_follow")) return;
+    $("f_target").addEventListener("input", (e) => { f.target = e.target.value; });
+    bar.querySelectorAll("[data-falert]").forEach((b) => b.addEventListener("click", () => { const p = +b.dataset.falert; f.alert = f.alert === p ? null : p; bar.querySelectorAll("[data-falert]").forEach((x) => x.classList.toggle("on", +x.dataset.falert === f.alert)); }));
+    $("f_follow").addEventListener("click", () => {
+      const d = { session: f.view.id, shops: [...f.ticked], alert_pct: f.alert };
+      if (f.target.trim()) { d.target_price = +money(f.target.trim()); if (!(d.target_price > 0)) return this.toast(t("Invalid price"), "err"); }
+      if (f.name && f.name.trim()) d.name = f.name.trim();
+      this.busy($("f_follow"), t("Adding…"), async () => {
+        const r = await this.ask("follow", d);
+        clearTimeout(this._findT); Object.assign(f, { done: r, view: null, q: "", ticked: new Set(), target: "", alert: null, name: null });
+        await this.load(); this.showFind(true);
       });
     });
   }
@@ -938,15 +1041,6 @@ class ArgusPanel extends HTMLElement {
       <textarea id="csvtext" rows="6" style="width:100%;box-sizing:border-box;font-family:monospace">${esc(imp.text)}</textarea>
       <div style="margin-top:8px"><button class="btn" id="analyze">${t("Check")}</button> <button class="btn ghost" id="expcsv2">⬇ ${t("Export my products as CSV")}</button></div></div>`;
   }
-  /** After adding: what ARGUS read from the page and what happens next. */
-  addedHtml(r) {
-    const p = r.product || {};
-    return `<div class="prefill item" style="margin-top:12px;display:flex;gap:12px;align-items:center"><div class="img" style="width:72px;height:72px;display:grid;place-items:center">${this.img(p)}</div>
-      <div style="flex:1"><div class="muted" style="font-size:12px">${r.existing ? t("Already tracked: this shop was added to it") : t("Added: ARGUS is looking it up at the other shops")}</div>
-        <b>${esc(p.name || "")}</b><div class="muted" style="font-size:13px">${[p.brand, this.catName(p.category), p.ean ? t("barcode {ean}", { ean: p.ean }) : t("no barcode yet: matched by title")].filter(Boolean).map(esc).join(" · ")}${r.price != null ? ` · <b>${EUR(r.price)}</b>` : ""}</div>
-        ${r.error ? `<div class="err" style="font-size:12px">⚠ ${esc(tx(r.error))}</div>` : ""}</div><button class="btn sm" data-set="${esc(r.id)}">${t("Open product")}</button></div>`;
-  }
-
   // ---------------------------------------------------------------- the product window
   async openSet(num, focusShop = null) {
     const gen = (this._dlgGen = (this._dlgGen || 0) + 1);
@@ -1039,7 +1133,7 @@ class ArgusPanel extends HTMLElement {
     on("[data-range]", "click", (e) => { s.range = +e.currentTarget.dataset.range; this.persist(); this.renderContent(); });
     const thr = $("thr"); if (thr) { thr.addEventListener("input", (e) => { const v = $("thrv"); if (v) v.textContent = e.target.value + "%"; }); thr.addEventListener("change", (e) => { s.threshold = +e.target.value; this.render(); }); }
     // add: address, name or barcode → look it up → choose shops → add
-    this.bindAdd(root, $);
+    if (this.state.section === "find") this.bindFind(root, $);
     this.bindWatch(root);
     this.bindConfirm(root);
     // header-style action buttons inside content (Shops & jobs)
@@ -1094,6 +1188,7 @@ class ArgusPanel extends HTMLElement {
       s.section = "prices"; s.sub.prices = "all"; this.persist(); this.render(true);
     }));
     // shop settings (Shops & jobs, Legal)
+    const sst = $("ss_std"); if (sst) sst.onclick = () => this.openShopSettings("standard");
     const ssi = $("ss_import"); if (ssi) ssi.onclick = () => this.openShopSettings(true);
     const ssa = $("ss_accept"); if (ssa) ssa.onclick = () => this.openShopSettings();
     const sse = $("ss_export"); if (sse) sse.onclick = () => this.busy(sse, "…", async () => { const x = await this._hass.callWS({ type: "argus/shop_settings/export" }); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(x, null, 2)], { type: "application/json" })); a.download = "argus-shop-settings.json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 3000); });
@@ -1120,7 +1215,8 @@ class ArgusPanel extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this.state = {
-      section: "prices", sub: { prices: "today", overview: "cost", log: "all", manage: "add" },
+      section: "find", sub: { find: "search", prices: "all", overview: "cost", log: "all", manage: "menu" },
+      find: { q: "", view: null, ticked: new Set(), alert: null, target: "", name: null, details: null, html: "", done: null },
       f: { q: "", category: null, sort: "score" }, threshold: null, range: 90, addMode: "url",
       imp: { text: "", name: "", analysis: null, discover: true },
       links: { status: "suspect", edit: null },
@@ -1251,7 +1347,7 @@ class ArgusPanel extends HTMLElement {
       <h2 style="margin:0 0 8px">👁 ARGUS</h2><p>Something went wrong while showing this page. The error was sent to the Home Assistant log (custom_components.argus).</p>
       <pre style="white-space:pre-wrap;font-size:12px;opacity:.8">${esc(msg)}</pre><button id="crash_reload" style="padding:10px 16px;border-radius:10px;border:0;background:#0057a6;color:#fff;font-size:15px">↻ Reload</button></div>`;
     const b = this.shadowRoot.getElementById("crash_reload");
-    if (b) b.onclick = () => { this.state.section = "prices"; try { localStorage.removeItem("argus_ui"); } catch (x) { /* ignore */ } this._rendered = false; this.shadowRoot.innerHTML = ""; try { this.render(true); } catch (x) { this.crash(x); return; } this.load().catch((x) => this.crash(x)); };
+    if (b) b.onclick = () => { this.state.section = "find"; this.state.find.view = null; try { localStorage.removeItem("argus_ui"); } catch (x) { /* ignore */ } this._rendered = false; this.shadowRoot.innerHTML = ""; try { this.render(true); } catch (x) { this.crash(x); return; } this.load().catch((x) => this.crash(x)); };
   }
   set narrow(v) { this._narrow = v; }
   set panel(_) {}
@@ -1349,7 +1445,7 @@ class ArgusPanel extends HTMLElement {
         if (b.dataset.tset) this.openSet(b.dataset.tset); else this.openNews(+b.dataset.tnews);
       });
       this._tkPlace = () => { const r = this.getBoundingClientRect(); el.style.left = Math.max(0, r.left) + "px"; el.style.right = Math.max(0, window.innerWidth - r.right) + "px"; };
-      window.addEventListener("resize", () => this._tickerEl && this._tkPlace());
+      window.addEventListener("resize", () => { if (this._tickerEl) this._tkPlace(); if (this._rendered && this.isConnected) this.placeIndicator(false); });
     }
     this._tkPlace();
     const tr = el.querySelector(".tk");
@@ -1483,6 +1579,15 @@ class ArgusPanel extends HTMLElement {
   // ---------------------------------------------------------------- shell
   /** Left out under Deals → Settings (theme switched off, price / discount / pieces limits): why, or "". */
   // ---------------------------------------------------------------- shell
+  navOf() { return NAV.includes(this.state.section) ? this.state.section : "manage"; }
+  /** The tabs under the three main buttons: a page under More shows its own group and the way back. */
+  subBar(sec, sub) {
+    const s = this.state, here = `${s.section}/${sub}`;
+    if (this.navOf() !== "manage") return sec.subs.length > 1 ? `<div class="sub">${sec.subs.map(([k, l]) => `<button data-sub="${k}" class="${k === sub ? "on" : ""}">${t(l)}${this.subCount(s.section, k)}</button>`).join("")}</div>` : "";
+    if (here === "manage/menu") return "";
+    const grp = MORE.find((g) => g.items.some(([p]) => p === here)) || { items: [] };
+    return `<div class="sub"><button data-goto="manage/menu">‹ ${t("More")}</button>${grp.items.map(([p, l]) => { const [a, b] = p.split("/"); return `<button data-goto="${p}" class="${p === here ? "on" : ""}">${t(l)}${this.subCount(a, b)}</button>`; }).join("")}<button data-sub="secret" class="secretlink" tabindex="-1" aria-hidden="true"></button></div>`;
+  }
   render(animate = false) {
     try { this._render(animate); } catch (e) { console.error(e); this.crash(e); }
   }
@@ -1497,12 +1602,12 @@ class ArgusPanel extends HTMLElement {
     const keepToasts = root.querySelector(".toasts"), keepDlg = root.getElementById("dlg"), dlgScroll = keepDlg ? keepDlg.scrollTop : 0;
     root.innerHTML = `<style>${STYLE}</style><div class="wrap">
       <header>${this._narrow ? `<ha-menu-button></ha-menu-button>` : ""}<img class="logo" src="/argus_static/icon.png${d ? `?v=${encodeURIComponent(d.version)}` : ""}" alt="" title="Altijd Rondkijken, Goedkoopste Uitzoeken, Snel melden" onerror="this.outerHTML=this.dataset.fb" data-fb="${esc(LOGO)}"><div><h1>ARGUS</h1><div class="meta">${d ? `v${esc(d.version)} · ${t("{n} products tracked", { n: d.products.length })}` : t("loading…")}</div></div>
-        <div class="hsp"></div>${status}<button class="btn ghost sm" data-act="discover" title="${t("Look every product up at the shops of its category that have no link yet: a job you can follow and stop, spread out so every shop is searched at most once every 2 minutes")}">🔎 <span class="lbl">${t("Find at other shops")}</span></button><button class="btn sm" data-act="refresh" ${this.fullRefreshAttr(t("Fetch all shop prices now"))}>↻ <span class="lbl">${t("Refresh prices")}</span></button></header>
+        <div class="hsp"></div>${status}${s.section === "find" ? "" : `<button class="btn ghost sm" data-act="discover" title="${t("Look every product up at the shops of its category that have no link yet: a job you can follow and stop, spread out so every shop is searched at most once every 2 minutes")}">🔎 <span class="lbl">${t("Find at other shops")}</span></button><button class="btn sm" data-act="refresh" ${this.fullRefreshAttr(t("Fetch all shop prices now"))}>↻ <span class="lbl">${t("Refresh prices")}</span></button>`}</header>
       ${d && d.api !== API_LEVEL ? `<div class="banner" style="border-color:var(--ar-bad,#c62828)">🔄 <span><b>${t("Restart Home Assistant to finish the update.")}</b> ${t("The new panel is loaded, but Home Assistant still runs the previous version of the integration, so some buttons and settings don't work yet. Settings → System → Restart.")}</span></div>` : ""}
-      ${d && d.shop_settings && !d.shop_settings.ready ? `<div class="banner" style="border-color:var(--ar-bad,#c62828)">⚖️ <span><b>${t(d.shop_settings.imported ? "Accept the terms once to keep fetching prices." : "First step: import your shop settings.")}</b> ${t("Until then no shop is contacted. Your products and prices stay.")} <a id="gate_open">${t(d.shop_settings.imported ? "Read and accept" : "Import shop settings")} →</a></span></div>` : ""}
+      ${d && d.shop_settings && !d.shop_settings.ready ? `<div class="banner" style="border-color:var(--ar-bad,#c62828)">⚖️ <span><b>${t(d.shop_settings.imported ? "Accept the terms once to keep fetching prices." : "First step: choose the shops.")}</b> ${t("Until then no shop is contacted. Your products and prices stay.")} <a id="gate_open">${t(d.shop_settings.imported ? "Read and accept" : "Choose the shops")} →</a></span></div>` : ""}
       <div id="jobbar"></div>
-      <nav class="seg" role="tablist">${Object.entries(SECTIONS).map(([k, v]) => `<button role="tab" data-sec="${k}" class="${k === s.section ? "on" : ""}">${t(v.label)}<small>${t(v.hint)}</small></button>`).join("")}<span class="ind"></span></nav>
-      <div class="sub">${sec.subs.map(([k, l]) => `<button data-sub="${k}" class="${k === sub ? "on" : ""}">${t(l)}${this.subCount(s.section, k)}</button>`).join("")}${s.section === "manage" ? `<button data-sub="secret" class="secretlink" tabindex="-1" aria-hidden="true"></button>` : ""}</div>
+      <nav class="seg" role="tablist">${NAV.map((k) => [k, SECTIONS[k]]).map(([k, v]) => `<button role="tab" data-sec="${k}" class="${k === this.navOf() ? "on" : ""}">${t(v.label)}<small>${t(v.hint)}</small></button>`).join("")}<span class="ind"></span></nav>
+      ${this.subBar(sec, sub)}
       <div id="content"></div></div><div class="ticker" id="ticker" role="marquee" aria-label="${t("Latest prices and news")}"></div><div class="toasts"></div><dialog id="dlg"></dialog>`;
     if (this._tickerEl) { root.getElementById("ticker").replaceWith(this._tickerEl); this.tickerLoop(); } else this._tickerEl = root.getElementById("ticker");
     // keep notifications and an open set dialog alive across re-renders (e.g. when a job finishes)
@@ -1515,8 +1620,8 @@ class ArgusPanel extends HTMLElement {
     }
     const menu = root.querySelector("ha-menu-button"); if (menu) { menu.hass = this._hass; menu.narrow = this._narrow; }
     this.placeIndicator(false);
-    root.querySelectorAll("[data-sec]").forEach((b) => b.addEventListener("click", () => { if (s.section === b.dataset.sec) return; s.section = b.dataset.sec; this.resetFilters(); this.persist(); this.render(true); }));
-    root.querySelectorAll(".sub [data-sub]").forEach((b) => b.addEventListener("click", () => { s.sub[s.section] = b.dataset.sub; if (s.section === "log") { s.logv.data = null; s.logv.open = null; } this.resetFilters(); this.persist(); this.render(true); }));
+    root.querySelectorAll("[data-sec]").forEach((b) => b.addEventListener("click", () => { if (this.navOf() === b.dataset.sec && !(b.dataset.sec === "manage" && s.sub.manage !== "menu") && s.section === b.dataset.sec) return; s.section = b.dataset.sec; if (s.section === "manage") s.sub.manage = "menu"; this.resetFilters(); this.persist(); this.render(true); }));
+    root.querySelectorAll(".sub [data-sub]").forEach((b) => b.addEventListener("click", () => { if (b.dataset.sub === "secret") s.section = "manage"; s.sub[s.section] = b.dataset.sub; if (s.section === "log") { s.logv.data = null; s.logv.open = null; } this.resetFilters(); this.persist(); this.render(true); }));
     this.renderJob();
     const dlg = root.getElementById("dlg");
     if (!dlg._bound) dlg.addEventListener("cancel", (e) => { e.preventDefault(); this.closeDialog(); });
@@ -1625,7 +1730,7 @@ class ArgusPanel extends HTMLElement {
     const s = this.state, el = this.shadowRoot.getElementById("content"); if (!el) return;
     if (s.err) { el.innerHTML = `<div class="empty"><span class="big">⚠️</span>${t("Could not load data: {error}", { error: esc(s.err) })}<br><br><button class="btn" id="retry">${t("Try again")}</button></div>`; el.querySelector("#retry").onclick = () => this.load(true); return; }
     if (!s.data) { el.innerHTML = `<div class="kpis">${"<div class='skel' style='height:86px'></div>".repeat(4)}</div><div class="grid">${"<div class='skel' style='height:260px'></div>".repeat(8)}</div>`; return; }
-    const view = { prices: { today: this.vToday, confirm: this.vConfirm, all: this.vAll, dset: this.vDealSettings }, overview: { cost: this.vCost, shops: this.vShopsOverview }, log: { all: this.vLog, checks: this.vLog, errors: this.vErrors }, manage: { notify: this.vNotify, add: this.vAdd, import: this.vImport, links: this.vLinks, shops: this.vShops, lab: this.vLab, settings: this.vSettings, userscript: this.vUserscript, backup: this.vBackup, legal: this.vLegal, about: this.vAbout, secret: this.vSecret } }[s.section][s.sub[s.section]];
+    const view = { find: { search: this.vFind }, prices: { today: this.vToday, confirm: this.vConfirm, all: this.vAll, dset: this.vDealSettings }, overview: { cost: this.vCost, shops: this.vShopsOverview }, log: { all: this.vLog, checks: this.vLog, errors: this.vErrors }, manage: { menu: this.vMore, notify: this.vNotify, import: this.vImport, links: this.vLinks, shops: this.vShops, lab: this.vLab, settings: this.vSettings, userscript: this.vUserscript, backup: this.vBackup, legal: this.vLegal, about: this.vAbout, secret: this.vSecret } }[s.section][s.sub[s.section]];
     el.className = animate && !REDUCED ? "enter" : "";
     el.innerHTML = view.call(this);
     this.bindContent(el);
@@ -2145,9 +2250,11 @@ class ArgusPanel extends HTMLElement {
       <td>${x.builtin ? "" : `<button class="btn danger sm s_del" title="${t("Remove shop")}">🗑</button>`}</td></tr>`).join("");
     const langs = st.languages || {}, mode = d.mode, dev = st.dev || {};
     return `${this.colorsPanel()}<div class="panel"><h3>🌐 ${t("Language")}</h3><div class="form" style="max-width:520px"><label>${t("Language of the panel, notifications and userscript")}<select id="o_lang"><option value="auto" ${st.language === "auto" ? "selected" : ""}>${t("Automatic (Home Assistant language)")}</option>${Object.entries(langs).map(([k, l]) => `<option value="${k}" ${st.language === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
-        <label>${t("Country")}<select id="o_country">${[["be", "🇧🇪 " + t("Belgium")], ["nl", "🇳🇱 " + t("Netherlands")]].map(([k, l]) => `<option value="${k}" ${(st.country || "be") === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+        <label>${t("Country")}<select id="o_country">${COUNTRY_CHOICES.map(([k, l]) => `<option value="${k}" ${(st.country || "be") === k ? "selected" : ""}>${t(l)}</option>`).join("")}</select>
           <span class="hint muted">${t("Shops and comparison sites use the addresses of this country (bol.com/be or /nl, kieskeurig.be or .nl, …); shops that only exist in the other country are left out.")}</span></label></div></div>
-      <div class="panel"><h3>🔔 ${t("Notifications")}</h3><p class="muted" style="font-size:13px">${t("What counts as a deal is set under Prices → Deal settings.")} <a data-goto="prices/dset" style="cursor:pointer">🏷️ ${t("Deal settings")} →</a></p>
+      <div class="panel"><h3>🛍️ ${t("Google Shopping")}</h3><p>${t("Google only answers real browsers, so a search from Home Assistant is usually refused. SerpApi is a service that does that search for you. Make a free account at {link}, copy your key and paste it here. Only what you type on the search page is sent there: one search for the results and one for the shops of the item you pick.", { link: `<a href="https://serpapi.com/" target="_blank" rel="noopener noreferrer">serpapi.com ↗</a>` })}</p>
+        <div class="form" style="max-width:640px"><label>${t("Your SerpApi key")}<input id="o_serp" type="password" autocomplete="off" placeholder="${st.serpapi_set ? t("saved; type a new one to replace it") : t("optional")}"></label>${st.serpapi_set ? `<label class="chk" style="align-self:end"><input type="checkbox" id="o_serpx"> ${t("Remove the saved key")}</label>` : ""}</div></div>
+      <div class="panel"><h3>🔔 ${t("Notifications")}</h3><p class="muted" style="font-size:13px">${t("What counts as a deal is set under My items → Deal settings.")} <a data-goto="prices/dset" style="cursor:pointer">🏷️ ${t("Deal settings")} →</a></p>
         <div class="form"><label>${t("Notifications")}<a class="btn ghost sm" data-goto="manage/notify" style="cursor:pointer;margin-top:4px;align-self:flex-start">🔔 ${t("Go to Notifications")}</a><input id="o_notify" type="hidden" value="${esc(st.notify_service)}"></label>
         <label>${t("Daily digest at")}<input id="o_digest" type="time" value="${esc(st.digest_time)}"></label></div></div>
       <div class="panel"><h3>⏰ ${t("Automatic price checks")}</h3><div class="radio">
@@ -2161,13 +2268,13 @@ class ArgusPanel extends HTMLElement {
         <div class="form" id="rm_times" ${mode === "times" ? "" : "hidden"}><label style="grid-column:span 2">${t("Times (1 to 6, separated by commas)")}<input id="o_times" value="${esc(st.refresh_times)}" placeholder="07:30, 19:30"></label></div>
         <p class="muted" style="font-size:12px">${this.scheduleLine()} <a data-goto="log/checks" style="cursor:pointer">${t("See the shop checks")} →</a></p></div>
       <div class="panel"><h3>🔁 ${t("Browser relay")}</h3>
-        <p>${t("With the userscript installed, your own browser fetches the shop pages that fail on the server in the background while Home Assistant is open, and sends the prices. Your browser is a normal visitor, so it is rarely blocked. See Manage → Userscript.")}</p>
+        <p>${t("With the userscript installed, your own browser fetches the shop pages that fail on the server in the background while Home Assistant is open, and sends the prices. Your browser is a normal visitor, so it is rarely blocked. See More → Userscript.")}</p>
         <div class="form"><label class="chk"><input type="checkbox" id="o_relay" ${st.browser_relay ? "checked" : ""}> ${t("Browser relay on")}</label>
         <label>${t("At most every … hours")}<input id="o_relayh" type="number" min="1" max="168" value="${st.relay_hours}"></label></div></div>
       <div class="panel"><h3>📈 ${t("Ticker")}</h3>
         <p>${t("The bar at the bottom of the screen. Click an item to open the product, or a news item to read it.")}</p>
         <div class="tscroll"><table class="tbl"><tr><th></th><th class="num">${t("At most")}</th></tr>
-        ${[["drops", t("Products whose price dropped lately or is good (🔥 or better)")], ["deals", t("Deals (deal score at least the minimum under Prices → Deal settings)")], ["news", t("News")]].map(([k, l]) => `<tr><td><label class="chk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="o_tk_${k}" ${(st.ticker || {})[k] ? "checked" : ""}> ${esc(l)}</label></td>
+        ${[["drops", t("Products whose price dropped lately or is good (🔥 or better)")], ["deals", t("Deals (deal score at least the minimum under My items → Deal settings)")], ["news", t("News")]].map(([k, l]) => `<tr><td><label class="chk" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="o_tk_${k}" ${(st.ticker || {})[k] ? "checked" : ""}> ${esc(l)}</label></td>
           <td class="num"><input id="o_tkn_${k}" type="text" inputmode="numeric" autocomplete="off" style="width:70px" value="${(st.ticker || {})["max_" + k] ?? 3}"></td></tr>`).join("")}</table></div>
         <label class="chk" style="margin-top:8px"><input type="checkbox" id="o_tk_shuffle" ${(st.ticker || {}).shuffle !== false ? "checked" : ""}> ${t("Mix news, deals and price drops")}</label></div>
       <div class="panel"><h3>🏪 ${t("Shops")}</h3><p>${t("Tick the shops to check. “Pause automatically” pauses a shop after a block (1 → 3 → 6 → 12 → 24 h); switch it off if you don't want that (more risk of stricter blocks).")}</p>
@@ -2272,19 +2379,19 @@ class ArgusPanel extends HTMLElement {
       <div class="panel" style="margin-top:16px"><h3>⚠️ ${t("Offers without a price")} <span class="muted" style="font-weight:400">${failing.length}</span><span class="hsp"></span>${failing.length ? `<a class="btn ghost sm" data-goto="log/errors">${t("Fix in the logbook")} →</a>` : ""}</h3>${failing.length ? `<div class="tscroll"><table class="tbl"><tr><th>${t("Product")}</th><th>${t("Shop")}</th><th>${t("Message")}</th></tr>${failing.map((f) => `<tr class="click" data-set="${esc(f.product)}"><td><b>${esc(f.name || f.product)}</b></td><td>${esc(f.shop)}</td><td class="err">${esc(tx(f.error))}${f.suspect != null ? ` ${approveBtn(f.product, f.rid, f.suspect)}` : ""}</td></tr>`).join("")}</table></div>` : `<p class="ok">${t("All OK.")}</p>`}</div>
       <div class="panel"><h3>🧩 ${t("Does a shop keep blocking?")}</h3><p>1. ${t("Enter the price by hand: click a product → Shops → price field. A manual price always wins.")}<br>2. ${t("Install the {link} in Tampermonkey: your own browser sends the price when you visit a product page.", { link: `<a data-goto="manage/userscript" style="cursor:pointer">${t("userscript")}</a>` })}<br>3. ${t("Or switch off “pause automatically” per shop under {link}.", { link: `<a data-goto="manage/settings" style="cursor:pointer">${t("Settings")}</a>` })}<br>4. ${t("Use the action {action} from an automation or n8n.", { action: "<code>argus.report_price</code>" })}</p></div>`;
   }
-  /** The legal terms, in full (Manage → Legal, the import wizard and the one-time acceptance). */
-  /** The legal terms, in full (Manage → Legal, the import wizard and the one-time acceptance). */
+  /** The legal terms, in full (More → Legal, the import wizard and the one-time acceptance). */
+  /** The legal terms, in full (More → Legal, the import wizard and the one-time acceptance). */
   legalHtml() {
     const sec = [
-      ["About this software", "ARGUS (Altijd Rondkijken, Goedkoopste Uitzoeken, Snel melden) is free software that runs entirely on your own Home Assistant. It contains no list of shops or websites and contacts no website by itself: which websites are contacted is decided only by the shop settings you import or enter yourself."],
-      ["Example settings", "The example shop settings file only shows how settings can be written. It is not a recommendation, not an instruction and not a statement that any website allows its pages to be read automatically. Whether and how you use it is your own decision."],
+      ["About this software", "ARGUS (Altijd Rondkijken, Goedkoopste Uitzoeken, Snel melden) is free software that runs entirely on your own Home Assistant. It contacts no website by itself. It comes with a set of standard shops that does nothing until you choose it: which websites are contacted is decided only by the shop settings you choose, import or enter yourself."],
+      ["Standard shops and example settings", "The standard shops and the example file only save you the work of writing shop settings yourself. They are not a recommendation, not an instruction and not a statement that any website allows its pages to be read automatically. Whether and how you use it is your own decision."],
       ["Your responsibility", "Everything that happens between your Home Assistant and the websites in your settings (page requests, searches, the browser relay and the userscript) happens on your initiative, from your own network and under your own responsibility. You are responsible for respecting the terms of use of those websites, their robots.txt and the law that applies to you, including copyright, database rights, rules on unauthorised access to computer systems and consumer law. Use the software only for personal, non-commercial purposes and keep the number of requests moderate."],
       ["No warranty", "The software is provided \"as is\", without any warranty, express or implied, including fitness for a particular purpose and non-infringement. Prices, availability and deals can be wrong, incomplete or out of date, and a product found at another shop can be a different product: always check them at the shop before you buy."],
       ["Limitation of liability", "To the fullest extent permitted by the applicable law, the author and the contributors are not liable for any damage, loss, claim, fine or other consequence arising from the use of the software or of shop settings, including claims by website operators or other third parties. Such claims concern the user who chose and used the settings. Nothing in these terms limits a liability that cannot be limited by law."],
       ["Indemnity", "As far as the law allows, you hold the author and the contributors harmless from claims by third parties that arise from your use of the software or of your shop settings."],
       ["Trademarks", "Names of shops, websites and products are trademarks of their owners; this project is not affiliated with, sponsored or endorsed by any of them."],
-      ["Your data", "Your products, prices and settings stay on your own Home Assistant. The software does not send your list or settings to its author; it only fetches a public news file to show news in the panel."],
-      ["Acceptance and withdrawal", "By importing shop settings you confirm that you have read and accept these terms, that you bear all legal consequences of your settings and their use yourself, and that the author cannot be held liable. You can withdraw at any time under Manage → Legal: from then on no website from your settings is contacted."],
+      ["Your data", "Your products, prices and settings stay on your own Home Assistant. The software does not send your list or settings to its author; it only fetches a public news file to show news in the panel and, for shops outside the euro, the daily exchange rates of the European Central Bank. If you enter a SerpApi key, what you type on the search page is sent to that service."],
+      ["Acceptance and withdrawal", "By choosing or importing shop settings you confirm that you have read and accept these terms, that you bear all legal consequences of your settings and their use yourself, and that the author cannot be held liable. You can withdraw at any time under More → Legal: from then on no website from your settings is contacted."],
       ["No legal advice", "These terms are no legal advice. If you are unsure what is allowed where you live, ask a lawyer before you use shop settings."],
     ];
     return sec.map(([h, p]) => `<h4 style="margin:12px 0 4px">${t(h)}</h4><p style="margin:0">${t(p)}</p>`).join("");
@@ -2294,11 +2401,11 @@ class ArgusPanel extends HTMLElement {
     const when = ss.accepted ? new Date(ss.accepted * 1000).toLocaleString(LANG) : null;
     const state = ss.ready ? `✅ ${t("{n} shops from your shop settings; terms accepted on {when}.", { n: ss.shops, when: esc(when) })}`
       : ss.imported ? `⚠️ ${t("Shop settings present, terms not accepted yet: nothing is fetched.")}` : `⚠️ ${t("No shop settings imported: nothing is fetched.")}`;
-    return `<div class="panel"><h3>🗂️ ${t("Shop settings")}</h3><p>${state}</p><p class="muted">${t("Which shops your Home Assistant contacts, with their addresses and categories, comes from a shop settings file you import. Export it to keep a copy or to move it to another installation.")}</p>
-      <button class="btn" id="ss_import">⬆ ${t("Import shop settings")}</button> ${ss.imported && !ss.ready ? `<button class="btn" id="ss_accept">⚖️ ${t("Read and accept")}</button> ` : ""}${ss.imported ? `<button class="btn ghost" id="ss_export">⬇ ${t("Export shop settings")}</button> <button class="btn ghost" id="ss_withdraw">✋ ${t("Withdraw and stop fetching")}</button>` : ""}</div>`;
+    return `<div class="panel"><h3>🗂️ ${t("Shop settings")}</h3><p>${state}</p><p class="muted">${t("Which shops your Home Assistant contacts, with their addresses and categories, comes from the standard shops or from a shop settings file you import. Export it to keep a copy or to move it to another installation.")}</p>
+      ${ss.imported && !ss.standard_missing ? "" : `<button class="btn" id="ss_std">＋ ${t(ss.imported ? "Add the missing standard shops" : "Use the standard shops")}</button> `}<button class="btn ghost" id="ss_import">⬆ ${t("Import shop settings")}</button> ${ss.imported && !ss.ready ? `<button class="btn" id="ss_accept">⚖️ ${t("Read and accept")}</button> ` : ""}${ss.imported ? `<button class="btn ghost" id="ss_export">⬇ ${t("Export shop settings")}</button> <button class="btn ghost" id="ss_withdraw">✋ ${t("Withdraw and stop fetching")}</button>` : ""}</div>`;
   }
-  /** Manage → About ARGUS: what the name stands for, the version, the notice and links. */
-  /** Manage → About ARGUS: what the name stands for, the version, the notice and links. */
+  /** More → About ARGUS: what the name stands for, the version, the notice and links. */
+  /** More → About ARGUS: what the name stands for, the version, the notice and links. */
   vAbout() {
     const d = this.state.data || {}, v = d.version || "";
     const letters = [["A", "Altijd", "Always", "Always looking around: every shop of the right category is searched for your product."],
@@ -2316,7 +2423,7 @@ class ArgusPanel extends HTMLElement {
         <p class="muted" style="font-size:13px">${t("Found a bug or have an idea? Preferably report it on GitHub, so others can follow along.")}</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><a class="btn ghost sm" href="https://github.com/emeryf81" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
           <a class="coffee" href="https://www.buymeacoffee.com/emeryf" target="_blank" rel="noopener noreferrer">☕ ${t("Buy me a coffee")}</a></div></div>
-      <div class="panel"><h3>ℹ️ ${t("About this software")}</h3><p>${t("Free software that runs entirely on your own Home Assistant: your products, prices and settings stay with you. It contains no list of shops; you choose which websites it contacts in your shop settings.")}</p>
+      <div class="panel"><h3>ℹ️ ${t("About this software")}</h3><p>${t("Free software that runs entirely on your own Home Assistant: your products, prices and settings stay with you. You choose which websites it contacts in your shop settings.")}</p>
         <p class="muted" style="font-size:13px">${t("ARGUS is independent software. The names of shops, websites and products belong to their owners.")}</p>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn ghost sm" href="https://github.com/emeryf81/argus" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a class="btn ghost sm" href="https://github.com/emeryf81/argus/issues" target="_blank" rel="noopener noreferrer">${t("Report a problem or an idea")} ↗</a><button class="btn ghost sm" data-goto="manage/legal" type="button">⚖️ ${t("Legal")}</button></div></div>`;
   }
@@ -2327,26 +2434,28 @@ class ArgusPanel extends HTMLElement {
   /** First step (no shop settings yet: import + accept) or the one-time acceptance (settings carried over). */
   openShopSettings(forceImport = false) {
     const ss = (this.state.data || {}).shop_settings || {}, accept = ss.imported && !ss.ready && !forceImport;
+    const std = !accept && (forceImport === "standard" || (!forceImport && !ss.imported));     // the standard shops, or a file
     const dlg = this.shadowRoot.getElementById("dlg");
     this._dlgGen = (this._dlgGen || 0) + 1; clearInterval(this._shopTimer);
     let payload = null;
     const intro = accept ? t("Your shop settings are present, but before anything is fetched you have to read and accept the terms below once.")
-      : t("ARGUS contains no shops of its own: you choose which websites your Home Assistant contacts by importing a shop settings file. An example file shows how such a file is written.");
-    dlg.innerHTML = `<div class="dhead" style="grid-template-columns:1fr auto"><div><h2>⚖️ ${t(accept ? "Accept the terms" : "Import shop settings")}</h2><div class="muted">${t("Nothing is fetched until you agree.")}</div></div><div><button class="x" id="x" aria-label="${t("Not now")}" title="${t("Not now")}">✕</button></div></div>
+      : std ? t("ARGUS comes with a set of shops for Belgium and the Netherlands, all Amazon sites nearby, and the comparison sites Google Shopping, Tweakers, Kieskeurig and Beslist. You can switch each one off later.") : t("Choose a shop settings file, for example one you exported earlier. An example file shows how such a file is written.");
+    dlg.innerHTML = `<div class="dhead" style="grid-template-columns:1fr auto"><div><h2>⚖️ ${t(accept ? "Accept the terms" : std ? "Choose the shops" : "Import shop settings")}</h2><div class="muted">${t("Nothing is fetched until you agree.")}</div></div><div><button class="x" id="x" aria-label="${t("Not now")}" title="${t("Not now")}">✕</button></div></div>
       <div class="dbody"><p>${intro}</p>
       ${accept ? `<p><b>${t("Shops in your settings:")}</b> ${Object.values(this.state.data.retailers || {}).map(esc).join(", ")}</p>`
+        : std ? `<div class="form"><label>${t("Shops from")}<select id="ss_country">${COUNTRY_CHOICES.map(([k, l]) => `<option value="${k}" ${(ss.country || "benl") === k ? "selected" : ""}>${t(l)}</option>`).join("")}</select></label></div>`
         : `<label class="drop" id="ss_drop" style="padding:18px;display:block"><span class="big" style="font-size:26px">🗂️</span><span id="ss_name">${t("Choose or drop a shop settings file (.json)")}</span><input type="file" id="ss_file" accept=".json,application/json" hidden></label>
       <p class="muted"><a href="https://github.com/emeryf81/argus/blob/main/examples/argus-shops.example.json" target="_blank" rel="noopener noreferrer">${t("Example of a shop settings file")} ↗</a></p><div id="ss_info"></div>`}
       <div style="max-height:260px;overflow:auto;border:1px solid var(--ar-line);border-radius:10px;padding:4px 12px 12px;margin:10px 0;font-size:13px">${this.legalHtml()}</div>
       <label class="chk" style="display:flex;gap:8px;align-items:flex-start;margin:10px 0"><input type="checkbox" id="ss_ok" style="margin-top:3px"> <span>${t("I have read and accept these terms. I alone am responsible for what my Home Assistant does with these shop settings and I bear all legal consequences; the author of ARGUS cannot be held liable.")}</span></label>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ss_go" disabled>${t(accept ? "Accept" : "Import")}</button><button class="btn ghost" id="ss_later">${t("Not now")}</button>${accept ? `<button class="btn ghost" id="ss_other">⬆ ${t("Import other shop settings")}</button>` : ""}</div></div>`;
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ss_go" disabled>${t(accept ? "Accept" : std ? "Use these shops" : "Import")}</button><button class="btn ghost" id="ss_later">${t("Not now")}</button>${accept || std ? `<button class="btn ghost" id="ss_other">⬆ ${t(std ? "Use my own file" : "Import other shop settings")}</button>` : ""}</div></div>`;
     if (!dlg.open) dlg.showModal();
     const q = (id) => dlg.querySelector("#" + id), ok = q("ss_ok"), go = q("ss_go");
-    const sync = () => { go.disabled = !ok.checked || (!accept && !payload); };
+    const sync = () => { go.disabled = !ok.checked || (!accept && !std && !payload); };
     ok.onchange = sync;
     q("x").onclick = q("ss_later").onclick = () => this.closeDialog();
     if (q("ss_other")) q("ss_other").onclick = () => this.openShopSettings(true);
-    if (!accept) {
+    if (!accept && !std) {
       const drop = q("ss_drop");
       const pick = async (f) => {
         if (!f) return;
@@ -2364,6 +2473,7 @@ class ArgusPanel extends HTMLElement {
     }
     go.onclick = () => this.busy(go, "…", async () => {
       if (accept) await this._hass.callWS({ type: "argus/shop_settings/accept", accept: ok.checked });
+      else if (std) { const r = await this._hass.callWS({ type: "argus/shop_settings/standard", accept: ok.checked, country: q("ss_country").value }); this.toast(t("{n} shops added", { n: r.added.length }), "ok"); }
       else { const r = await this._hass.callWS({ type: "argus/shop_settings/import", settings: payload, accept: ok.checked }); this.toast(t("{n} shops imported", { n: r.shops }), "ok"); }
       this.closeDialog(); await new Promise((res) => setTimeout(res, 1500)); await this.load();
     });
@@ -2466,6 +2576,7 @@ class ArgusPanel extends HTMLElement {
         custom_shops: d.custom, shop_search: Object.fromEntries(d.shops.filter((x) => x.builtin).map((x) => [x.id, x.search === x.default_search ? "" : this.toTemplate(x.search || "")])),
         language: $("o_lang").value, country: $("o_country").value,
       };
+      if ($("o_serp").value.trim()) f.serpapi_key = $("o_serp").value.trim(); else if ($("o_serpx") && $("o_serpx").checked) f.serpapi_key = "";
       // a number field some phone keyboards leave empty: keep the saved number instead of 0
       const tkn = (k) => { const v = parseInt(String($("o_tkn_" + k).value).replace(/\D/g, ""), 10); return Number.isFinite(v) ? Math.max(0, Math.min(50, v)) : ((st.ticker || {})["max_" + k] ?? 3); };
       f.ticker = { ...Object.fromEntries(["drops", "deals", "news"].flatMap((k) => [[k, $("o_tk_" + k).checked], ["max_" + k, tkn(k)]])), shuffle: $("o_tk_shuffle").checked };
@@ -2511,12 +2622,12 @@ class ArgusPanel extends HTMLElement {
     });
   }
 
-  // ---------------------------------------------------------------- edit all (Manage → Edit all)
+  // ---------------------------------------------------------------- edit all (More → Edit all)
   /** A working copy of every set (and every copy you own), edited in place and saved in one go. */
-  // ---------------------------------------------------------------- parser lab (Manage → Parser lab)
-  // ---------------------------------------------------------------- edit all (Manage → Edit all)
+  // ---------------------------------------------------------------- parser lab (More → Parser lab)
+  // ---------------------------------------------------------------- edit all (More → Edit all)
   /** A working copy of every set (and every copy you own), edited in place and saved in one go. */
-  // ---------------------------------------------------------------- parser lab (Manage → Parser lab)
+  // ---------------------------------------------------------------- parser lab (More → Parser lab)
   labRuns() {
     if (!this._labRuns) { try { this._labRuns = JSON.parse(localStorage.getItem("argus_lab") || "[]"); } catch (e) { this._labRuns = []; } }
     return this._labRuns;
@@ -2643,7 +2754,7 @@ class ArgusPanel extends HTMLElement {
         <label class="chk" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="d_debug"> ${t("Debug logging")}</label></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px"><b style="font-size:13px">${t("Reset")}:</b>
         ${resets.map(([k, l]) => `<button class="btn ghost sm d_reset" data-what="${k}" type="button">↺ ${esc(l)}</button>`).join("")}</div>
-      <p class="muted" style="font-size:12px">🔬 ${t("Testing a shop page: Manage → Parser lab.")}</p>
+      <p class="muted" style="font-size:12px">🔬 ${t("Testing a shop page: More → Parser lab.")}</p>
       <div id="d_res" style="margin-top:8px"></div></div>`;
     return devPanel + tools;
   }

@@ -1,0 +1,443 @@
+{
+ "format": "argus-shop-settings",
+ "version": 1,
+ "notice": "EXAMPLE ONLY. The search addresses are best guesses and are NOT checked against the live sites: test each shop under Manage → Parser lab and correct the address under Manage → Shops & jobs where it does not work. You decide yourself which websites your Home Assistant contacts and you are responsible for respecting their terms of use, robots.txt and the law that applies to you.",
+ "shops": [
+  {
+   "id": "amazon_be",
+   "name": "Amazon.com.be",
+   "domain": "amazon.com.be",
+   "reader": "marketplace",
+   "categories": [],
+   "search": "https://www.amazon.com.be/s?k={query}",
+   "aliases": [
+    "amazon.com.be",
+    "amazon belgië",
+    "amazon belgie",
+    "amazon"
+   ]
+  },
+  {
+   "id": "amazon_nl",
+   "name": "Amazon.nl",
+   "domain": "amazon.nl",
+   "reader": "marketplace",
+   "categories": [],
+   "search": "https://www.amazon.nl/s?k={query}",
+   "aliases": [
+    "amazon.nl",
+    "amazon nederland"
+   ]
+  },
+  {
+   "id": "amazon_fr",
+   "name": "Amazon.fr",
+   "domain": "amazon.fr",
+   "reader": "marketplace",
+   "categories": [],
+   "search": "https://www.amazon.fr/s?k={query}",
+   "aliases": [
+    "amazon.fr",
+    "amazon france"
+   ]
+  },
+  {
+   "id": "amazon_de",
+   "name": "Amazon.de",
+   "domain": "amazon.de",
+   "reader": "marketplace",
+   "categories": [],
+   "search": "https://www.amazon.de/s?k={query}",
+   "aliases": [
+    "amazon.de",
+    "amazon deutschland",
+    "amazon duitsland"
+   ]
+  },
+  {
+   "id": "amazon_it",
+   "name": "Amazon.it",
+   "domain": "amazon.it",
+   "reader": "marketplace",
+   "categories": [],
+   "search": "https://www.amazon.it/s?k={query}",
+   "aliases": [
+    "amazon.it",
+    "amazon italia"
+   ]
+  },
+  {
+   "id": "amazon_es",
+   "name": "Amazon.es",
+   "domain": "amazon.es",
+   "reader": "marketplace",
+   "categories": [],
+   "search": "https://www.amazon.es/s?k={query}",
+   "aliases": [
+    "amazon.es",
+    "amazon españa"
+   ]
+  },
+  {
+   "id": "amazon_uk",
+   "name": "Amazon.co.uk",
+   "domain": "amazon.co.uk",
+   "reader": "marketplace",
+   "categories": [],
+   "search": "https://www.amazon.co.uk/s?k={query}",
+   "aliases": [
+    "amazon.co.uk",
+    "amazon uk"
+   ],
+   "currency": "GBP"
+  },
+  {
+   "id": "bol",
+   "name": "bol",
+   "domain": "bol.com",
+   "reader": "retail",
+   "categories": [],
+   "search": "https://www.bol.com/{country}/nl/s/?searchtext={query}",
+   "aliases": [
+    "bol.com",
+    "bol"
+   ]
+  },
+  {
+   "id": "krefel",
+   "name": "Krëfel",
+   "domain": "krefel.be",
+   "reader": "retail",
+   "categories": [
+    "electronics",
+    "toys_games",
+    "home_garden_diy"
+   ],
+   "search": "https://www.krefel.be/nl/search?q={query}",
+   "aliases": [
+    "krefel",
+    "krëfel",
+    "krefel.be"
+   ],
+   "countries": [
+    "be"
+   ]
+  },
+  {
+   "id": "vandenborre",
+   "name": "Vanden Borre",
+   "domain": "vandenborre.be",
+   "reader": "retail",
+   "categories": [
+    "electronics",
+    "home_garden_diy"
+   ],
+   "search": "https://www.vandenborre.be/nl/search?q={query}",
+   "aliases": [
+    "vanden borre",
+    "vandenborre",
+    "vandenborre.be"
+   ],
+   "countries": [
+    "be"
+   ]
+  },
+  {
+   "id": "mediamarkt_be",
+   "name": "MediaMarkt",
+   "domain": {
+    "be": "mediamarkt.be",
+    "nl": "mediamarkt.nl"
+   },
+   "reader": "generic",
+   "categories": [
+    "electronics",
+    "toys_games"
+   ],
+   "search": {
+    "be": "https://www.mediamarkt.be/nl/search.html?query={query}",
+    "nl": "https://www.mediamarkt.nl/nl/search.html?query={query}"
+   },
+   "aliases": [
+    "mediamarkt",
+    "media markt",
+    "mediamarkt.be"
+   ]
+  },
+  {
+   "id": "coolblue_be",
+   "name": "Coolblue",
+   "domain": {
+    "be": "coolblue.be",
+    "nl": "coolblue.nl"
+   },
+   "reader": "generic",
+   "categories": [
+    "electronics",
+    "home_garden_diy"
+   ],
+   "search": {
+    "be": "https://www.coolblue.be/nl/zoeken?query={query}",
+    "nl": "https://www.coolblue.nl/zoeken?query={query}"
+   },
+   "aliases": [
+    "coolblue",
+    "coolblue.be"
+   ]
+  },
+  {
+   "id": "alternate",
+   "name": "Alternate",
+   "domain": {
+    "be": "alternate.be",
+    "nl": "alternate.nl"
+   },
+   "reader": "generic",
+   "categories": [
+    "electronics"
+   ],
+   "search": {
+    "be": "https://www.alternate.be/listing.xhtml?q={query}",
+    "nl": "https://www.alternate.nl/listing.xhtml?q={query}"
+   },
+   "aliases": [
+    "alternate"
+   ]
+  },
+  {
+   "id": "fnac_be",
+   "name": "Fnac",
+   "domain": "fnac.be",
+   "reader": "generic",
+   "categories": [
+    "electronics",
+    "books",
+    "toys_games"
+   ],
+   "search": "https://www.fnac.be/SearchResult/ResultList.aspx?Search={query}",
+   "aliases": [
+    "fnac",
+    "fnac.be"
+   ],
+   "countries": [
+    "be"
+   ]
+  },
+  {
+   "id": "standaard_boekhandel",
+   "name": "Standaard Boekhandel",
+   "domain": "standaardboekhandel.be",
+   "reader": "generic",
+   "categories": [
+    "books",
+    "toys_games"
+   ],
+   "search": "https://www.standaardboekhandel.be/zoeken?q={query}",
+   "aliases": [
+    "standaard boekhandel",
+    "standaardboekhandel",
+    "standaardboekhandel.be"
+   ],
+   "countries": [
+    "be"
+   ]
+  },
+  {
+   "id": "toychamp",
+   "name": "ToyChamp",
+   "domain": "toychamp.be",
+   "reader": "generic",
+   "categories": [
+    "toys_games"
+   ],
+   "search": "https://www.toychamp.be/nl/search?q={query}",
+   "aliases": [
+    "toychamp",
+    "toychamp.be"
+   ],
+   "countries": [
+    "be"
+   ]
+  },
+  {
+   "id": "dreamland",
+   "name": "Dreamland",
+   "domain": "dreamland.be",
+   "reader": "generic",
+   "categories": [
+    "toys_games"
+   ],
+   "search": "https://www.dreamland.be/nl/search?q={query}",
+   "aliases": [
+    "dreamland",
+    "dreamland.be"
+   ],
+   "countries": [
+    "be"
+   ]
+  },
+  {
+   "id": "brico",
+   "name": "Brico",
+   "domain": "brico.be",
+   "reader": "generic",
+   "categories": [
+    "home_garden_diy"
+   ],
+   "search": "https://www.brico.be/nl/search?q={query}",
+   "aliases": [
+    "brico",
+    "brico.be"
+   ],
+   "countries": [
+    "be"
+   ]
+  },
+  {
+   "id": "gamma_be",
+   "name": "Gamma",
+   "domain": {
+    "be": "gamma.be",
+    "nl": "gamma.nl"
+   },
+   "reader": "generic",
+   "categories": [
+    "home_garden_diy"
+   ],
+   "search": {
+    "be": "https://www.gamma.be/nl/zoeken?text={query}",
+    "nl": "https://www.gamma.nl/zoeken?text={query}"
+   },
+   "aliases": [
+    "gamma",
+    "gamma.be"
+   ]
+  },
+  {
+   "id": "hubo",
+   "name": "Hubo",
+   "domain": "hubo.be",
+   "reader": "generic",
+   "categories": [
+    "home_garden_diy"
+   ],
+   "search": "https://www.hubo.be/nl/search?q={query}",
+   "aliases": [
+    "hubo",
+    "hubo.be"
+   ],
+   "countries": [
+    "be"
+   ]
+  },
+  {
+   "id": "ikea_be",
+   "name": "IKEA",
+   "domain": "ikea.com",
+   "reader": "generic",
+   "categories": [
+    "home_garden_diy"
+   ],
+   "search": "https://www.ikea.com/{country}/nl/search/?q={query}",
+   "aliases": [
+    "ikea",
+    "ikea.com"
+   ]
+  }
+ ],
+ "finders": [
+  {
+   "id": "duckduckgo",
+   "name": "DuckDuckGo",
+   "kind": "websearch",
+   "domain": "duckduckgo.com",
+   "search": "https://html.duckduckgo.com/html/?q={query}",
+   "mark": "d"
+  },
+  {
+   "id": "bing",
+   "name": "Bing",
+   "kind": "websearch",
+   "domain": "bing.com",
+   "search": "https://www.bing.com/search?q={query}&setlang=nl",
+   "mark": "m"
+  },
+  {
+   "id": "google",
+   "name": "Google",
+   "kind": "websearch",
+   "domain": "google.com",
+   "search": "https://www.google.com/search?q={query}&hl=nl&gl={country}",
+   "mark": "g"
+  },
+  {
+   "id": "google_shopping",
+   "name": "Google Shopping",
+   "kind": "aggregator",
+   "domain": "google.com",
+   "search": "https://www.google.com/search?tbm=shop&q={query}&hl=nl&gl={country}",
+   "mark": "g"
+  },
+  {
+   "id": "bing_shopping",
+   "name": "Bing Shopping",
+   "kind": "aggregator",
+   "domain": "bing.com",
+   "search": "https://www.bing.com/shop?q={query}&setlang=nl",
+   "mark": "m"
+  },
+  {
+   "id": "kelkoo",
+   "name": "Kelkoo",
+   "kind": "aggregator",
+   "domain": {
+    "be": "kelkoo.be",
+    "nl": "kelkoo.nl"
+   },
+   "search": {
+    "be": "https://www.kelkoo.be/search?query={query}",
+    "nl": "https://www.kelkoo.nl/search?query={query}"
+   },
+   "mark": "k"
+  },
+  {
+   "id": "tweakers",
+   "name": "Tweakers Pricewatch",
+   "kind": "aggregator",
+   "follow": true,
+   "mark": "t",
+   "domain": "tweakers.net",
+   "search": "https://tweakers.net/pricewatch/zoeken/?keyword={query}"
+  },
+  {
+   "id": "kieskeurig",
+   "name": "Kieskeurig",
+   "kind": "aggregator",
+   "follow": true,
+   "mark": "q",
+   "domain": {
+    "be": "kieskeurig.be",
+    "nl": "kieskeurig.nl"
+   },
+   "search": {
+    "be": "https://www.kieskeurig.be/nl/search?q={query}",
+    "nl": "https://www.kieskeurig.nl/search?q={query}"
+   }
+  },
+  {
+   "id": "beslist",
+   "name": "Beslist",
+   "kind": "aggregator",
+   "follow": true,
+   "mark": "b",
+   "domain": {
+    "be": "beslist.be",
+    "nl": "beslist.nl"
+   },
+   "search": {
+    "be": "https://www.beslist.be/nl/products/r/{query}/",
+    "nl": "https://www.beslist.nl/products/r/{query}/"
+   }
+  }
+ ]
+}

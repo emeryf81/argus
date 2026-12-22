@@ -15,6 +15,7 @@ from typing import Any
 from urllib.parse import quote_plus, urlparse
 
 from .const import CATEGORIES, DEFAULT_SEARCH, GENERIC_SHOPS, RETAILERS
+from .currency import CURRENCIES
 from .i18n import LocalizedError, T
 
 SETTINGS_FORMAT = "argus-shop-settings"
@@ -28,7 +29,8 @@ CONF_LEGAL = "legal"
 #   generic      any other shop (JSON-LD / meta data)
 READERS = ("marketplace", "retail", "generic")
 MAX_SHOPS = 60
-MAX_FINDERS = 12
+PROFILE_LOCAL = ("bol.com", "ikea.com", "coolblue.com")     # one address for Belgium and the Netherlands
+MAX_FINDERS = 20
 FINDER_KINDS = ("websearch", "aggregator")
 FINDER_PREFIX = "finder:"        # the key of a finder in the fetcher (cookies, pauses, trace)
 
@@ -39,7 +41,7 @@ CATEGORY_OF: dict[str, tuple[str, ...]] = {}        # shop id -> categories it s
 FINDERS: dict[str, dict[str, Any]] = {}            # finder id -> {id, name, kind, domain, search}
 ENABLED_FINDERS: set[str] = set()
 AUTO_SHOPS: dict[str, dict[str, Any]] = {}          # shops found through comparison sites (kept in the store)
-MAX_AUTO_SHOPS = 40
+MAX_AUTO_SHOPS = 100
 STATE: dict[str, Any] = {"profile": False, "legal": False, "country": "be"}
 
 
@@ -91,7 +93,7 @@ def validate_custom_shop(shop: dict[str, Any]) -> dict[str, Any]:
             "categories": _categories(shop.get("categories"), sid)}
 
 
-COUNTRIES: dict[str, str] = {"be": "Belgium", "nl": "Netherlands"}
+COUNTRIES: dict[str, str] = {"be": "Belgium", "nl": "Netherlands", "benl": "Belgium and the Netherlands"}
 DEFAULT_COUNTRY = "be"
 CONF_COUNTRY = "country"
 COUNTRY_KEYS = ("domain", "search", "home")
@@ -104,6 +106,8 @@ def localize(data: Any, country: str) -> Any:
       "countries": ["be"]                                                    only used in these countries"""
     if not isinstance(data, dict):
         return data
+    if country == "benl":
+        return _both_countries(data)
     out = dict(data)
     for part in ("shops", "finders"):
         items = data.get(part)
@@ -131,6 +135,34 @@ def localize(data: Any, country: str) -> Any:
                 kept.append(item)
         out[part] = kept
     return out
+
+
+def _both_countries(data: dict[str, Any]) -> dict[str, Any]:
+    """Belgium and the Netherlands together: the Belgian version of every shop and comparison site, plus the Dutch one
+    where that is another site (mediamarkt.be and mediamarkt.nl) or where a shop only exists there."""
+    out = localize(data, "be")
+    dutch = localize(data, "nl")
+    for part in ("shops", "finders"):
+        if not isinstance(data.get(part), list):
+            continue
+        have = {_domain(x.get("domain")) for x in out[part] if isinstance(x, dict)}
+        ids = {x.get("id") for x in out[part] if isinstance(x, dict)}
+        for item in dutch[part]:
+            if not isinstance(item, dict) or _domain(item.get("domain")) in have:
+                continue
+            rid = str(item.get("id") or "")
+            if rid in ids:
+                rid = (rid[:-3] if rid.endswith("_be") else rid) + "_nl"
+                item = {**item, "id": rid, "name": f"{item.get('name')} (NL)", **({"aliases": []} if part == "shops" else {})}
+            if rid not in ids:
+                ids.add(rid)
+                out[part].append(item)
+    return out
+
+
+def main_country() -> str:
+    """The country whose addresses are used where there is one site for both (bol.com/be or /nl)."""
+    return "nl" if STATE.get("country") == "nl" else "be"
 
 
 def validate_settings(data: Any, country: str | None = None) -> dict[str, Any]:
@@ -175,6 +207,11 @@ def _validate_plain(data: Any) -> dict[str, Any]:
             raise LocalizedError("Shop {id}: unknown reader {reader} (one of: {readers}).", id=rid, reader=reader, readers=", ".join(READERS))
         shop: dict[str, Any] = {"id": rid, "name": name, "domain": domain, "reader": reader,
                                 "categories": _categories(raw.get("categories"), rid)}
+        if (cur := raw.get("currency")) not in (None, "", "EUR"):
+            if cur not in CURRENCIES:
+                raise LocalizedError("Shop {id}: unknown currency {currency} (one of: {currencies}).", id=rid, currency=cur,
+                                     currencies=", ".join(CURRENCIES))
+            shop["currency"] = cur
         for key in ("search", "home"):
             if (v := raw.get(key)) in (None, ""):
                 continue
@@ -263,7 +300,7 @@ def apply_shop_options(options: dict[str, Any]) -> None:
     ENABLED_FINDERS.update(f for f in FINDERS if enabled is None or f in enabled)
     for shop in (profile or {}).get("shops", []):
         PROFILE[shop["id"]] = shop
-        RETAILERS[shop["id"]] = (shop["name"], "EUR")
+        RETAILERS[shop["id"]] = (shop["name"], shop.get("currency", "EUR"))
         CATEGORY_OF[shop["id"]] = tuple(shop.get("categories") or ())
         if shop.get("search"):
             DEFAULT_SEARCH[shop["id"]] = shop["search"]
@@ -298,11 +335,17 @@ def auto_shop_id(domain: str) -> str:
     return "a_" + re.sub(r"[^a-z0-9]+", "_", domain.lower().removeprefix("www.")).strip("_")[:36]
 
 
+def _same_country(shop: dict[str, Any]) -> bool:
+    """A shop found while looking in Belgium isn't used for a list set to the Netherlands (and the other way round)."""
+    here, found = STATE.get("country", DEFAULT_COUNTRY), shop.get("country") or DEFAULT_COUNTRY
+    return here == "benl" or found in (here, "benl")
+
+
 def _add_auto_shops() -> None:
     from .finders import public_host
 
     for s in AUTO_SHOPS.values():
-        if (s.get("country") or DEFAULT_COUNTRY) != STATE.get("country", DEFAULT_COUNTRY) or not public_host(s["domain"]):
+        if not _same_country(s) or not public_host(s["domain"]):
             continue                                  # found in another country, or not a public shop: not used here
         if s["id"] in RETAILERS or any(_on("https://" + s["domain"], d) for d in all_domains().values()):
             continue
@@ -361,6 +404,44 @@ def shops_for_category(category: str | None, enabled: list[str] | None = None) -
     if not category or category == "other":
         return ids
     return [r for r in ids if not CATEGORY_OF.get(r) or category in CATEGORY_OF[r]]
+
+
+def region_of(domain: str, reader: str = "generic") -> str:
+    """Where a shop belongs in the list you tick: 'be', 'nl', 'amazon' or 'other' (the Belgian and Dutch shops and
+    Amazon come first)."""
+    dom = (domain or "").lower().rstrip(".")
+    if reader == "marketplace" or re.search(r"(?:^|\.)amazon\.[a-z.]+$", dom):
+        return "amazon"
+    if dom.endswith(".be"):
+        return "be"
+    if dom.endswith(".nl"):
+        return "nl"
+    if dom in PROFILE_LOCAL:
+        return main_country()
+    return "other"
+
+
+def load_starter() -> dict[str, Any]:
+    """The standard shops that come with ARGUS (reads a file: call it in the executor). Used only when you ask for it."""
+    import json
+    from pathlib import Path
+
+    return json.loads((Path(__file__).parent / "starter_shops.json").read_text("utf-8"))
+
+
+def merge_starter(profile: dict[str, Any] | None, starter: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+    """(the settings with the standard shops and finders you don't have yet, their names). What you have stays as it is."""
+    out = dict(profile or {k: v for k, v in starter.items() if k not in ("shops", "finders")})
+    added: list[str] = []
+    for part, limit in (("shops", MAX_SHOPS), ("finders", MAX_FINDERS)):
+        have = list(out.get(part) or [])
+        ids = {x.get("id") for x in have if isinstance(x, dict)}
+        for item in starter.get(part) or []:
+            if item["id"] not in ids and len(have) < limit:
+                have.append(item)
+                added.append(item["name"])
+        out[part] = have
+    return out, added
 
 
 def shop_names() -> list[tuple[str, str]]:

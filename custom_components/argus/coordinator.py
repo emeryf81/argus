@@ -31,6 +31,7 @@ from .const import (
     FULL_REFRESH_GAP, GENERIC_SHOPS, MANUAL_GAP, PRODUCT_LIMIT, RETAILERS, STORAGE_KEY, STORAGE_VERSION, TICKER_DEFAULT,
     TICKER_GOOD_SCORE, TICKER_RELOAD, WATCH_CYCLE_CHOICES, ALERT_STEPS, REDISCOVER_HOURS, FINDER_PRICE_MAX_AGE, FINDER_ROUND_HOURS,
 )
+from .currency import RATES, STATE as RATE_STATE, currency_of, set_rates, to_eur
 from .i18n import DEFAULT_LANGUAGE, LANGUAGES, LocalizedError, T, resolve, set_language
 from .models import (
     add_activity, add_event, basket_summary, clean_history, compute_status, gtin_key, is_suspicious_price, new_store,
@@ -41,6 +42,7 @@ from .notifications import Notifier, default_rules
 from .parsers import (BUILTIN_WORDS, Parsed, accessory_word, clean_title, is_search_url, link_check, normalize_url, parse_page,
                       product_identity, retailer_from_url, search_candidates, set_custom_words, slug_title, url_key, wrong_product,
                       TITLE_OK)
+from .serpapi import CONF_SERPAPI_KEY
 from .shops import (CONF_LEGAL, CONF_SHOP_PROFILE, LEGAL_VERSION, SEARCH, domain_of, home_of, profile_ids, reader_of, ready,
                     search_address, shops_for_category, valid_search)
 
@@ -76,7 +78,6 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._first_checks: list[str] = []                         # products just added, waiting for their first search
         self._first_busy = False
         self._first_current: str | None = None
-        self._previews: dict[str, tuple[float, dict[str, Any]]] = {}       # product -> (time, preview) before it is added
         self._rediscover: list[tuple[str, str]] = []               # (product, shop) to search again after a blocked link
         self._spread_active = False
         self._spread_unsub: Callable[[], None] | None = None
@@ -88,8 +89,13 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.log("error", "shop", T("{shop} blocked us: paused for {hours} h", shop=RETAILERS.get(rid, (rid,))[0], hours=hours), retailer=rid)
             self.hass.async_create_task(self.notifier.on_shop_paused(rid, hours))
         self.fetcher.on_pause = _paused
+        self.fetcher.on_rates = self._save
         self.fetcher.abort = lambda: self._cancel and self.job_running     # 'Stop' also ends a wait for a site
         self._manual: dict[str, float] = {}
+        self._standard: list[str] = []
+        from .search import SearchDesk
+
+        self.search = SearchDesk(self)
 
     # ---------------------------------------------------------------- options
     @staticmethod
@@ -118,6 +124,9 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         set_language(self.language)
         set_custom_words(self.opt(self.entry, CONF_BLOCK_WORDS, []), self.opt(self.entry, CONF_ALLOW_WORDS, []))
         await self.fetcher.async_setup()
+        from .shops import load_starter
+
+        self._standard = [s["id"] for s in (await self.hass.async_add_executor_job(load_starter))["shops"]]
         if (data := await self._store.async_load()):
             self.store = {**new_store(), **data}
         from .shops import set_auto_shops
@@ -125,6 +134,8 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         set_auto_shops(list((self.store.get("auto_shops") or {}).values()))
         if "notify_rules" not in self.store:     # first run: sensible defaults
             self.store["notify_rules"] = default_rules(self.threshold, self.opt(self.entry, CONF_NOTIFY, "") or "")
+        saved = self.store.get("rates") or {}
+        set_rates(saved.get("rates") or {}, float(saved.get("ts") or 0))
         cd = self.store.get("cooldowns") or {}
         now = time.time()
         self.fetcher.blocked_until.update({r: t for r, t in (cd.get("until") or {}).items() if t > now})
@@ -196,10 +207,12 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._track_errors()
         except Exception:  # noqa: BLE001 - statistics must never stop a save
             _LOGGER.exception("error statistics failed")
+        self.store["rates"] = {"ts": RATE_STATE["ts"], "rates": {k: v for k, v in RATES.items() if k != "EUR"}}
         self.store["cooldowns"] = {"until": dict(self.fetcher.blocked_until), "blocks": dict(self.fetcher.blocks)}
         self._store.async_delay_save(lambda: self.store, 5)
 
     async def async_shutdown(self) -> None:
+        self.search.close()
         self.stop_spread()
         self._cancel = True
         if self._job_task and not self._job_task.done():
@@ -427,7 +440,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def manual_gate(self, key: str) -> None:
         """Manual fetches and searches: at most once every 2 minutes (per product action, per shop site)."""
         if not ready():
-            raise LocalizedError("First import the shop settings and accept their terms (Manage → Shops).")
+            raise LocalizedError("First import the shop settings and accept their terms (More → Shops).")
         if (left := self.manual_left(key)) > 0:
             s = int(left) + 1
             if key == "prices":
@@ -523,7 +536,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return rep, report.to_csv([rep])
 
     def log(self, level: str, kind: str, message: str, **fields: Any) -> None:
-        """Everything the integration does ends up here (Manage → Logbook)."""
+        """Everything the integration does ends up here (More → Logbook)."""
         fields.setdefault("source", "server")
         add_activity(self.store, level, kind, message, **fields)
 
@@ -760,7 +773,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Add the products of an import (CSV) one after the other in the background: each address is fetched
         politely, and with `discover` every new product is then looked up at the other shops."""
         if not ready():
-            raise LocalizedError("First import the shop settings and accept their terms (Manage → Shops).")
+            raise LocalizedError("First import the shop settings and accept their terms (More → Shops).")
         if self.job_running:
             raise LocalizedError("A job is already running: {label} ({done}/{total}).", label=self.job["label"],
                                  done=self.job["done"], total=self.job["total"])
@@ -1041,7 +1054,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return search_terms(p)
 
     def relay_heartbeat(self, beat: dict[str, Any]) -> None:
-        """The userscript's continuous check says it is alive (shown under Manage → Userscript)."""
+        """The userscript's continuous check says it is alive (shown under More → Userscript)."""
         keep = {k: beat.get(k) for k in ("done", "ok", "fail", "found", "waiting", "version") if isinstance(beat.get(k), (int, float, str))}
         self.store["relay_heartbeat"] = {"ts": time.time(), "on": bool(beat.get("on", True)), **keep}
 
@@ -1114,6 +1127,10 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Accept a price observed elsewhere (userscript, automation). Returns the product id."""
         if url and not retailer:
             retailer = retailer_from_url(url)
+        if url and retailer and (cur := currency_of(retailer)) != "EUR":    # the browser reads the shop's own currency
+            if (euros := to_eur(price, cur)) is None:
+                raise LocalizedError("the price is in {currency} and there is no exchange rate yet", currency=cur)
+            price = euros
         pid = normalize_product_id(product) if product else None
         found: tuple[str, str] | None = None
         if url and retailer:
@@ -1236,7 +1253,11 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """Shop settings imported? Terms accepted (when, which version)? Without both, no shop is contacted."""
         legal = self.entry.options.get(CONF_LEGAL) or {}
         return {"imported": bool(self.entry.options.get(CONF_SHOP_PROFILE)), "ready": ready(), "shops": len(profile_ids()),
-                "accepted": legal.get("accepted"), "legal_version": LEGAL_VERSION, "accepted_version": legal.get("version")}
+                "accepted": legal.get("accepted"), "legal_version": LEGAL_VERSION, "accepted_version": legal.get("version"),
+                "country": self.entry.options.get("country"), "google": bool(self.entry.options.get(CONF_SERPAPI_KEY)),
+                # standard shops that are not in your settings (offered on the search page)
+                "standard_missing": len([i for i in self._standard if i not in {s.get("id") for s in
+                                         (self.entry.options.get(CONF_SHOP_PROFILE) or {}).get("shops", [])}])}
 
     def settings_get(self) -> dict[str, Any]:
         """Return panel settings and shop state."""
@@ -1261,6 +1282,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "auto_refresh": bool(o.get(CONF_AUTO_REFRESH, True)), "refresh_times": ", ".join(f"{h:02d}:{m:02d}" for h, m in self.refresh_times),
             "digest_time": str(o.get(CONF_DIGEST_TIME, DEFAULT_DIGEST_TIME))[:5], "use_impersonation": bool(o.get(CONF_IMPERSONATE, True)),
             "notify_service": o.get(CONF_NOTIFY, "") or "",
+            "serpapi_set": bool(o.get(CONF_SERPAPI_KEY)),          # never the key itself
             "shops": shops, "transport": self.fetcher.transport,
             "country": o.get("country") or "be", "countries": dict(COUNTRIES_),
             "finders": [{**f, "enabled": f["id"] in ENABLED_FINDERS, "paused_hours": round(self.fetcher.cooldown_left(finder_key(f["id"])) / 3600, 2)}
@@ -1348,6 +1370,11 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             if ns and not re.fullmatch(r"(notify\.)?[a-z0-9_]+", ns):
                 raise LocalizedError("Notify service like notify.mobile_app_phone")
             opts[CONF_NOTIFY] = ns
+        if CONF_SERPAPI_KEY in fields:
+            key = str(fields[CONF_SERPAPI_KEY] or "").strip()
+            if key and not re.fullmatch(r"[A-Za-z0-9_-]{16,128}", key):
+                raise LocalizedError("This doesn't look like a SerpApi key: copy it from your SerpApi account.")
+            opts[CONF_SERPAPI_KEY] = key
         if "custom_shops" in fields:
             shops, seen = [], set()
             for shop in fields["custom_shops"] or []:
@@ -1635,7 +1662,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                           ref_price: float | None = None, target_price: float | None = None, priority: int | None = None,
                           notes: str | None = None, discover: bool = True, shops: list[str] | None = None,
                           alert_pct: int | None = None, image: str | None = None, sku: str | None = None,
-                          html: str | None = None) -> dict[str, Any]:
+                          html: str | None = None, pid: str | None = None) -> dict[str, Any]:
         """Add a product from the address of a product page at one of your shops: the page tells name, brand, barcode,
         model number and price, and ARGUS then looks the same product up at the other shops of its category.
         Without an address a name (and ideally a barcode) is enough: it is searched at the shops."""
@@ -1659,9 +1686,9 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 raise LocalizedError("This is a search page, not a product page. Paste the page of the product itself.")
             rid = retailer_from_url(url)
             if not ready():
-                raise LocalizedError("First import the shop settings and accept their terms (Manage → Shops).")
+                raise LocalizedError("First import the shop settings and accept their terms (More → Shops).")
             if not rid:
-                raise LocalizedError("This address is not on one of your shops. Add the shop first (Manage → Shops & jobs), or import a shop settings file that has it.")
+                raise LocalizedError("This address is not on one of your shops. Add the shop first (More → Shops & jobs), or import a shop settings file that has it.")
             parsed, error = await self._read_page(rid, url, html)
         ident = product_identity(parsed, url) if parsed else {"name": clean_title(slug_title(url).title()) if url else "", "brand": None,
                                                               "ean": None, "mpn": None, "image": None, "price": None, "category": None}
@@ -1672,7 +1699,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             single = CATEGORY_OF.get(rid, ()) if rid else ()
             category = ident["category"] or (single[0] if len(single) == 1 else None) or DEFAULT_CATEGORY
-        pid = product_id(ean, url or name)
+        pid = pid or product_id(ean, url or name)
         if (limit := self.product_limit) is not None and pid not in self.store["products"] and len(self.store["products"]) >= limit:
             raise LocalizedError("You track {n} products already: remove one first.", n=limit)
         existing = pid in self.store["products"]
@@ -1710,13 +1737,6 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     record_price(offer, None)
             if error:
                 record_price(offer, None, error=error)
-        prev = self._previews.pop(pid, None)
-        if prev and time.time() - prev[0] < 1800:
-            for page in prev[1].get("pages") or []:
-                if page["retailer"] != rid:
-                    self._add_candidate(pid, page["retailer"], {"url": page["url"], "how": "ident", "sure": True, "title": page.get("title"),
-                                                                "price": page.get("price"), "gtins": page.get("gtins") or []})
-            p["identified"] = time.time()
         self.log("ok" if not error else "warning", "user",
                  (T("product already tracked: this shop was added") if existing else T("product added")) + (f" · {error}" if error else ""),
                  product=pid, retailer=rid, url=url or None, source="panel")
@@ -1835,6 +1855,8 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         offers = self.store["offers"].get(pid, {})
         if (offers.get(rid) or {}).get("url"):
             return False
+        if rid in (self.store["products"].get(pid, {}).get("declined") or []):
+            return False                                   # shown on the search page, and you left it unticked
         rejected = set(self.store.get("rejected", {}).get(pid, []))
         key = url_key(rid, cand["url"]) if cand.get("url") else f"#{rid}|{cand.get('via')}"
         if key in rejected:
@@ -1870,10 +1892,12 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         await self.notifier.on_candidates(pid, new, len(waiting))
         self.push_update()
 
-    def answer_candidate(self, pid: str, retailer: str | list[str] | None, yes: bool, source: str = "panel") -> int:
+    def answer_candidate(self, pid: str, retailer: str | list[str] | None, yes: bool, source: str = "panel",
+                         refresh: list[str] | None = None) -> int:
         """Your answer: yes = from now on this page (or comparison-site price) is watched, its price counts for the
         charts, deals and alerts; no = never asked again for that page, and the shop is searched further.
-        retailer None: every find of the product; a list: those shops."""
+        retailer None: every find of the product; a list: those shops. refresh: the pages to fetch right away (default: all;
+        the search page has just read them)."""
         pid = normalize_product_id(pid)
         waiting = (self.store.get("candidates") or {}).get(pid) or {}
         rids = list(waiting) if retailer is None else [retailer] if isinstance(retailer, str) else list(retailer)
@@ -1920,7 +1944,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if done:
             self._learn_ean(pid)
             if yes and self.entry and self.hass:
-                rids_ok = [r for r in rids if (self.store["offers"].get(pid, {}).get(r) or {}).get("url")]
+                rids_ok = [r for r in rids if (self.store["offers"].get(pid, {}).get(r) or {}).get("url") and (refresh is None or r in refresh)]
                 if rids_ok:
                     self.entry.async_create_background_task(self.hass, self.refresh_product(pid, rids_ok, source="confirmed"),
                                                             f"{DOMAIN}_confirmed_{pid}")
@@ -1974,67 +1998,6 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         if not (parsed.title or parsed.gtins):
             return None, T("the page gave no product details (it is probably built with JavaScript)")
         return parsed, None
-
-    async def preview_product(self, url: str | None = None, name: str | None = None, ean: str | None = None,
-                              html: str | None = None, details: dict[str, Any] | None = None) -> dict[str, Any]:
-        """What ARGUS knows about a product before you add it: its identity (from the page, or looked up by name or
-        barcode) and which of your shops it suggests to keep an eye on, judged by the kind of product."""
-        if not ready():
-            raise LocalizedError("First import the shop settings and accept their terms (Manage → Shops).")
-        url, name = (url or "").strip(), (name or "").strip()
-        if ean and not normalize_gtin(ean):
-            raise LocalizedError("The barcode (EAN/ISBN) is not valid.")
-        if not (url or name or ean):
-            raise LocalizedError("Enter the address of a product page, or at least a name.")
-        rid, ident, error = None, {}, None
-        if url:
-            try:
-                url = normalize_url(url)
-            except ValueError as err:
-                raise LocalizedError("Provide a full product URL.") from err
-            if is_search_url(url):
-                raise LocalizedError("This is a search page, not a product page. Paste the page of the product itself.")
-            rid = retailer_from_url(url)
-            if not rid:
-                raise LocalizedError("This address is not on one of your shops. Add the shop first (Manage → Shops & jobs), or import a shop settings file that has it.")
-            parsed, error = await self._read_page(rid, url, html)
-            ident = product_identity(parsed, url) if parsed else {"name": clean_title(slug_title(url).title())}
-            for key, val in (details or {}).items():       # what you filled in wins over what the page says
-                if val and key in ("name", "brand", "mpn", "sku", "ean"):
-                    ident[key] = normalize_gtin(val) if key == "ean" else str(val).strip()[:160]
-            ident["pages"] = [{"retailer": rid, "url": url, "price": parsed.price if parsed else None,
-                               "title": (parsed.title or "")[:200] if parsed else "", "gtins": list(parsed.gtins) if parsed else []}]
-            ident["ean_sure"] = bool(ident.get("ean"))
-            if not ident.get("ean") and ident.get("name") and (not error or details):
-                more = await self.fetcher.identify(ident["name"], None, ident.get("brand"))
-                if more.get("ean"):
-                    ident["ean"], ident["ean_sure"] = more["ean"], more.get("ean_sure", False)
-                    ident["pages"] += [x for x in more.get("pages", []) if x["retailer"] != rid]
-        else:
-            ident = await self.fetcher.identify(name or None, normalize_gtin(ean) if ean else None)
-            ident.setdefault("name", name)
-        category = ident.get("category") or DEFAULT_CATEGORY
-        if rid and category == DEFAULT_CATEGORY:
-            from .shops import CATEGORY_OF
-
-            single = CATEGORY_OF.get(rid, ())
-            category = single[0] if len(single) == 1 else category
-        pid = product_id(ident.get("ean"), url or ident.get("name") or name or ean or "")
-        found = {x["retailer"]: x for x in ident.get("pages") or []}
-        shops = []
-        for r in self.retailers:
-            cats = _category_of().get(r, ())
-            match = not cats or category in cats or category == DEFAULT_CATEGORY
-            shops.append({"id": r, "label": RETAILERS[r][0], "categories": list(cats), "suggested": match or r in found or r == rid,
-                          "found": bool(found.get(r)), "price": (found.get(r) or {}).get("price")})
-        res = {"id": pid, "existing": pid in self.store["products"], "url": url or None, "retailer": rid, "error": error,
-               "name": ident.get("name") or name, "brand": ident.get("brand"), "ean": ident.get("ean"), "ean_sure": ident.get("ean_sure", False),
-               "mpn": ident.get("mpn"), "sku": ident.get("sku"), "image": ident.get("image"), "price": ident.get("price"),
-               "category": category, "pages": ident.get("pages") or [], "shops": shops,
-               # the page couldn't be read, or too little is known to search surely: ask for details or the page source
-               "needs_details": (bool(error) and not details) or not (ident.get("name") or name) or not (ident.get("ean") or ident.get("mpn"))}
-        self._previews[pid] = (time.time(), res)
-        return res
 
     def queue_first_check(self, pid: str) -> None:
         """A product that was never searched at the other shops is searched and priced right after it is added,
@@ -2128,6 +2091,8 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     raise LocalizedError("{field}: wrong type", field=key)
                 else:
                     p["shops"] = [r for r in val if r in RETAILERS]
+                    if p.get("declined"):              # chosen after all
+                        p["declined"] = [r for r in p["declined"] if r not in p["shops"]]
             elif key == "alert_pct":
                 if val in ("", None, 0, "0"):
                     p.pop("alert_pct", None)
@@ -2164,7 +2129,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         js = sum(1 for x in searches if "JavaScript" in (x.get("error") or ""))
         blocked = sum(1 for x in trace if x.get("status") in (403, 429, 503) or "blocked" in (x.get("error") or ""))
         if (js and js >= len(searches) / 2) or rid in self.store.get("shop_js", {}):
-            hints.append(T("The shop's search page loads its results with JavaScript, so the server sees no products there. The userscript can search it in a background tab (Manage → Userscript), or paste the product page address yourself."))
+            hints.append(T("The shop's search page loads its results with JavaScript, so the server sees no products there. The userscript can search it in a background tab (More → Userscript), or paste the product page address yourself."))
         if blocked and blocked >= len(trace) / 2:
             hints.append(T("Most requests are blocked by the shop's bot protection. The browser relay (userscript) or a manual price helps."))
         if not offers and not searches:

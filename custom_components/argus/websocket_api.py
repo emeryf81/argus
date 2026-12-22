@@ -16,7 +16,7 @@ from homeassistant.core import HomeAssistant, callback
 from .const import ALERT_STEPS, API_LEVEL, CATEGORIES, CONF_DEV_FULL_REFRESH, DOMAIN, PANEL_URL, RETAILERS
 from .i18n import LANGUAGES, T, tr
 from .models import combined_history, normalize_product_id, offer_price
-from .shops import CATEGORY_OF, home_of
+from .shops import CATEGORY_OF, COUNTRIES, home_of
 
 
 def _coord(hass: HomeAssistant):
@@ -78,7 +78,7 @@ def _marks() -> dict[str, dict[str, str]]:
 @callback
 def async_register_websocket(hass: HomeAssistant) -> None:
     """Register panel websocket commands and the userscript and relay HTTP views."""
-    for cmd in (ws_overview, ws_product, ws_product_preview, ws_candidate, ws_add_product, ws_update_product, ws_remove_product, ws_product_find,
+    for cmd in (ws_overview, ws_product, ws_search, ws_shop_settings_standard, ws_candidate, ws_add_product, ws_update_product, ws_remove_product, ws_product_find,
                 ws_product_refresh, ws_collection, ws_import_preview, ws_import_run, ws_job, ws_settings_get, ws_settings_set,
                 ws_shop_settings_import, ws_shop_settings_export, ws_shop_settings_accept, ws_shop_settings_withdraw,
                 ws_shop_action, ws_ignore_error, ws_notify_get, ws_notify_set, ws_notify_test, ws_log, ws_logs_export,
@@ -135,26 +135,75 @@ def ws_overview(hass, connection, msg):
 
 
 @websocket_api.require_admin
-@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/product/preview", vol.Optional("url", default=""): vol.All(str, vol.Length(max=2000)),
-                                  vol.Optional("name", default=""): vol.All(str, vol.Length(max=200)),
-                                  vol.Optional("ean", default=""): vol.All(str, vol.Length(max=40)),
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/search", vol.Required("action"): vol.In(["start", "state", "pick", "back", "follow", "cancel"]),
+                                  vol.Optional("session", default=""): vol.All(str, vol.Length(max=40)),
+                                  vol.Optional("query", default=""): vol.All(str, vol.Length(max=2000)),
+                                  vol.Optional("item", default=""): vol.All(str, vol.Length(max=40)),
                                   vol.Optional("html", default=""): vol.All(str, vol.Length(max=PAGE_SOURCE_MAX)),
                                   vol.Optional("details", default={}): {vol.Optional(k): vol.All(str, vol.Length(max=200))
-                                                                        for k in ("name", "brand", "mpn", "sku", "ean")}})
+                                                                        for k in ("name", "brand", "mpn", "sku", "ean")},
+                                  vol.Optional("shops", default=[]): vol.All([vol.All(str, vol.Length(max=60))], vol.Length(max=200)),
+                                  vol.Optional("name", default=""): vol.All(str, vol.Length(max=160)),
+                                  vol.Optional("target_price"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.01, max=100000))),
+                                  vol.Optional("alert_pct"): vol.Any(None, vol.In(ALERT_STEPS))})
 @websocket_api.async_response
-async def ws_product_preview(hass, connection, msg):
-    """Before adding: who the product is (looked up by address, name or barcode) and which shops to watch it at."""
+async def ws_search(hass, connection, msg):
+    """The search page: start a search, ask how far it is, pick an item, follow it at the shops you ticked."""
     coord = _coord(hass)
     if coord is None:
         _not_loaded(connection, msg)
         return
+    desk, action, sid = coord.search, msg["action"], msg["session"]
     try:
-        res = await coord.preview_product(msg["url"], msg["name"], msg["ean"], html=msg["html"] or None,
-                                          details={k: v for k, v in msg["details"].items() if v})
+        if action == "follow":
+            connection.send_result(msg["id"], await desk.follow(sid, msg["shops"], target_price=msg.get("target_price"),
+                                                                alert_pct=msg.get("alert_pct"), name=msg["name"].strip() or None))
+            return
+        if action == "cancel":
+            desk.cancel(sid)
+            connection.send_result(msg["id"], {"cancelled": True})
+            return
+        s = (desk.start(msg["query"], msg["html"] or None, {k: v for k, v in msg["details"].items() if v}) if action == "start"
+             else desk.pick(sid, msg["item"]) if action == "pick" else desk.back(sid) if action == "back" else desk.get(sid))
     except ValueError as err:
         connection.send_error(msg["id"], "invalid_format", str(err))
         return
-    connection.send_result(msg["id"], res)
+    connection.send_result(msg["id"], s.view())
+
+
+@websocket_api.require_admin
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/shop_settings/standard", vol.Required("accept"): bool,
+                                  vol.Optional("country"): vol.In(list(COUNTRIES))})
+@websocket_api.async_response
+async def ws_shop_settings_standard(hass, connection, msg):
+    """Use the standard shops that come with ARGUS (Belgium, the Netherlands, Amazon), or add the ones you miss to your
+    own settings. Like an import: only with the terms accepted."""
+    from .shops import CONF_LEGAL, CONF_SHOP_PROFILE, LEGAL_VERSION, load_starter, merge_starter, validate_settings
+
+    coord = _coord(hass)
+    if coord is None:
+        _not_loaded(connection, msg)
+        return
+    if msg["accept"] is not True:
+        connection.send_error(msg["id"], "invalid_format", T("Accept the terms to import shop settings."))
+        return
+    options = dict(coord.entry.options)
+    try:
+        profile, added = merge_starter(options.get(CONF_SHOP_PROFILE), await hass.async_add_executor_job(load_starter))
+        profile = validate_settings(profile)
+    except (ValueError, TypeError, AttributeError) as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
+    new_finders = [f["id"] for f in profile.get("finders", []) if f["name"] in added]
+    if isinstance(options.get("finders"), list):
+        options["finders"] = [*options["finders"], *(f for f in new_finders if f not in options["finders"])]
+    options[CONF_SHOP_PROFILE] = profile
+    options["country"] = msg.get("country") or options.get("country") or "benl"
+    options[CONF_LEGAL] = {"accepted": time.time(), "version": LEGAL_VERSION, "user": connection.user.id if connection.user else None}
+    coord.log("info", "settings", T("Standard shops added: {n}; terms accepted", n=len(added)), source="panel")
+    coord._save()
+    hass.config_entries.async_update_entry(coord.entry, options=options)
+    connection.send_result(msg["id"], {"added": added, "shops": len(profile["shops"])})
 
 
 @websocket_api.require_admin
@@ -927,7 +976,7 @@ async def ws_dev_tool(hass, connection, msg):
                                   vol.Optional("result"): dict})
 @websocket_api.async_response
 async def ws_lab(hass, connection, msg):
-    """Parser lab (Manage → Parser lab): addresses for a shop + product, a test run with analysis, or a result to the log."""
+    """Parser lab (More → Parser lab): addresses for a shop + product, a test run with analysis, or a result to the log."""
     from . import lab
 
     coord = _coord(hass)

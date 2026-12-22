@@ -1,0 +1,251 @@
+"""The search page: search, pick an item, tick the shops, follow (against a pretend web)."""
+import asyncio
+from unittest.mock import AsyncMock, patch
+
+import pytest
+
+from custom_components.argus import currency, serpapi, shops
+from custom_components.argus.const import DOMAIN
+from custom_components.argus.finders import result_items
+from custom_components.argus.parsers import parse_page
+from custom_components.argus.search import group, match_name, same_item
+from tests.test_integration import (EAN, HEADPHONES, entry, fast_fetcher, no_first_check, no_manual_gap, no_refresh_gap, page,  # noqa: F401
+                                    search, setup, world)
+
+BOL_RESULTS = ('<html><body><ul>'
+               '<li><a href="/be/nl/p/sony-wh-1000xm5/9300001/"><img src="https://media.s-bol.example/xm5.jpg" alt=""></a>'
+               '<a href="/be/nl/p/sony-wh-1000xm5/9300001/">Sony WH-1000XM5 draadloze koptelefoon</a><span>€ 329,00</span></li>'
+               '<li><a href="/be/nl/p/hoes-sony/9300002/">Hoesje voor Sony WH-1000XM5</a><span>€ 12,95</span></li>'
+               '<li><a href="/be/nl/p/sony-wh-1000xm4/9300003/">Sony WH-1000XM4 draadloze koptelefoon</a><span>€ 249,00</span></li>'
+               '</ul></body></html>')
+TWEAKERS = ('<html><body><a href="/pricewatch/1858494/sony-wh-1000xm5-zwart.html">Sony WH-1000XM5 Zwart</a><span>vanaf € 284,00</span></body></html>')
+TWEAKERS_ITEM = ('<html><body><h1>Sony WH-1000XM5 Zwart</h1><table><tr><td><a href="https://www.megekko.nl/product/sony-wh-1000xm5-zwart">'
+                 'Sony WH-1000XM5 Zwart</a></td><td>€ 279,00</td></tr></table></body></html>')
+
+
+def amazon(title, price, sym="€"):
+    return (f'<html><span id="productTitle">{title}</span><div id="corePrice_feature_div"><span class="a-price"><span class="a-offscreen">{sym}{price}</span><span>x</span></span></div><input id="add-to-cart-button"></html>')
+
+
+async def done(s):
+    for _ in range(400):
+        await asyncio.sleep(0.01)
+        if not s.busy:
+            return s.view()
+    raise AssertionError(s.view())
+
+
+@pytest.fixture
+def web(world):  # noqa: F811
+    world.pages = {
+        "bol.com/be/nl/s/?searchtext=" + EAN: (200, BOL_RESULTS),
+        "bol.com/be/nl/s/": (200, BOL_RESULTS),
+        "tweakers.net/pricewatch/zoeken/": (200, TWEAKERS),
+        "tweakers.net/pricewatch/1858494/": (200, TWEAKERS_ITEM),
+        "megekko.nl/product/sony-wh-1000xm5-zwart": (200, page("Sony WH-1000XM5 Zwart", 279.0, EAN)),
+        "amazon.nl/s?k=": (200, '<div data-asin="B09XS7JWHH"><h2><span>Sony WH-1000XM5 Draadloze Koptelefoon</span></h2><img src="https://m.media.example/a.jpg">'
+                                '<span class="a-offscreen">€ 319,00</span></div>'),
+        "amazon.nl/dp/B09XS7JWHH": (200, amazon("Sony WH-1000XM5 Draadloze Koptelefoon", "319,00")),
+        "amazon.co.uk/dp/B09XS7JWHH": (200, amazon("Sony WH-1000XM5 Noise Cancelling Headphones", "250.00", "£")),
+        **world.pages,
+    }
+    return world
+
+
+@pytest.fixture
+def rate():
+    old = dict(currency.RATES)
+    currency.RATES["GBP"] = 0.8
+    yield
+    currency.RATES.clear()
+    currency.RATES.update(old)
+
+
+def by_id(view):
+    return {r["id"]: r for r in view["shops"]}
+
+
+def test_results_become_items_with_picture_and_price():
+    items = result_items(BOL_RESULTS, "bol.com", "sony wh-1000xm5")
+    assert [i["title"] for i in items] == ["Sony WH-1000XM5 draadloze koptelefoon"]      # no case, no other model
+    assert items[0]["price"] == 329.0 and items[0]["image"] == "https://media.s-bol.example/xm5.jpg"
+    assert items[0]["url"] == "https://www.bol.com/be/nl/p/sony-wh-1000xm5/9300001/"
+
+
+def test_grouping_keeps_colours_and_sizes_apart():
+    assert same_item("Sony WH-1000XM5 Zwart", "Sony WH-1000XM5 draadloze koptelefoon black")
+    assert not same_item("Sony WH-1000XM5 Zwart", "Sony WH-1000XM5 Zilver")
+    assert not same_item("Apple iPhone 15 128GB", "Apple iPhone 15 256GB")
+    assert not same_item("Sony WH-1000XM5", "Sony WH-1000XM4")
+    items = group([{"title": "Sony WH-1000XM5 draadloze koptelefoon", "source": "bol", "price": 329.0, "score": 1},
+                   {"title": "Sony WH-1000XM5 Zwart", "source": "Tweakers", "price": 284.0, "score": 1}])
+    assert len(items) == 1 and items[0]["price"] == 284.0 and items[0]["sources"] == ["bol", "Tweakers"]
+    assert match_name(["Sony WH-1000XM5 draadloze koptelefoon met noise cancelling zwart", "Sony WH-1000XM5 Zwart"]) == "Sony WH-1000XM5 Zwart"
+
+
+async def test_search_pick_tick_and_follow(hass, entry, web, rate):  # noqa: F811
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "retailers": [
+        "bol", "krefel", "vandenborre", "fnac_be", "amazon_nl", "amazon_uk", "amazon_de"]})
+    coord = await setup(hass, entry)
+    s = coord.search.start("sony wh-1000xm5")
+    view = await done(s)
+    assert view["stage"] == "items" and len(view["items"]) == 1, view
+    item = view["items"][0]
+    assert item["price"] == 284.0 and item["image"] and {"bol", "Tweakers Pricewatch", "Amazon.nl"} == set(item["sources"])
+
+    coord.search.pick(s.id, item["id"])
+    view = await done(s)
+    rows = by_id(view)
+    assert view["product"]["ean"] == EAN                                    # learnt from the first shop page
+    assert rows["bol"]["state"] == "found" and rows["bol"]["price"] == 329.0
+    assert rows["krefel"]["price"] == 299.0 and rows["vandenborre"]["price"] == 315.0
+    assert rows["fnac_be"]["state"] in ("none", "failed") and rows["fnac_be"]["url"] is None
+    assert rows["amazon_nl"]["price"] == 319.0
+    assert rows["amazon_uk"]["price"] == 312.5 and rows["amazon_uk"]["foreign"] == [250.0, "GBP"]      # same product code, in pounds
+    assert rows["a_megekko_nl"]["new"] and rows["a_megekko_nl"]["price"] == 279.0 and rows["a_megekko_nl"]["region"] == "nl"
+    order = [r["region"] for r in view["shops"]]
+    assert order == sorted(order, key=["be", "nl", "amazon", "other"].index)
+    assert not coord.store["products"]                                        # nothing is followed before you say so
+
+    with pytest.raises(ValueError, match="at least one"):
+        await coord.search.follow(s.id, ["nonsense"])
+    with patch.object(coord, "queue_first_check") as more:
+        res = await coord.search.follow(s.id, ["bol", "amazon_uk", "a_megekko_nl", "fnac_be"], target_price=250, alert_pct=20)
+        more.assert_called_once()                                            # fnac: ticked without a page, searched further
+    await hass.async_block_till_done()
+    p, offers = coord.store["products"][res["id"]], coord.store["offers"][res["id"]]
+    assert res["followed"] == 4 and res["searching"] == 1
+    assert set(offers) == {"bol", "amazon_uk", "a_megekko_nl"} and p["target_price"] == 250 and p["alert_pct"] == 20
+    assert offers["bol"]["last_price"] == 329.0 and all(o["link_status"] == "confirmed" for o in offers.values())
+    assert set(p["shops"]) == {"bol", "amazon_uk", "a_megekko_nl", "fnac_be"} and "krefel" in p["declined"]
+    assert not coord._add_candidate(res["id"], "krefel", {"url": "https://www.krefel.be/nl/p/x/1/", "sure": True})     # left unticked: not asked again
+    assert coord._add_candidate(res["id"], "fnac_be", {"url": "https://www.fnac.be/p/x/1/", "sure": True})
+    with pytest.raises(ValueError, match="search again"):
+        coord.search.get(s.id)
+
+
+async def test_search_by_link_and_by_barcode(hass, entry, web):  # noqa: F811
+    coord = await setup(hass, entry)
+    s = coord.search.start("https://www.bol.com/be/nl/p/sony-wh-1000xm5/9300001/?utm_source=x")
+    view = await done(s)
+    assert view["stage"] == "shops" and view["product"]["name"] == HEADPHONES and view["shops"][0]["id"] == "bol"
+    assert by_id(view)["krefel"]["price"] == 299.0
+    # a shop ARGUS doesn't know: its link works just the same
+    s = coord.search.start("www.megekko.nl/product/sony-wh-1000xm5-zwart")
+    view = await done(s)
+    assert by_id(view)["a_megekko_nl"]["price"] == 279.0 and by_id(view)["a_megekko_nl"]["new"]
+    res = await coord.search.follow(s.id, ["a_megekko_nl"])
+    assert coord.store["products"][res["id"]]["source_shop"] == "a_megekko_nl" and "a_megekko_nl" in coord.retailers
+    # a barcode is one item: straight to the shops
+    s = coord.search.start(EAN)
+    view = await done(s)
+    assert view["stage"] == "shops" and view["product"]["ean"] == EAN and by_id(view)["krefel"]["state"] == "found"
+    # a page that can't be read asks what it is
+    s = coord.search.start("https://www.bol.com/be/nl/p/onbekend-ding/1234/")
+    view = await done(s)
+    assert view["needs_details"] and view["error"]
+    s = coord.search.start("https://www.bol.com/be/nl/p/onbekend-ding/1234/", details={"name": HEADPHONES, "ean": EAN})
+    view = await done(s)
+    assert not view["needs_details"] and by_id(view)["krefel"]["state"] == "found"
+    for bad in ("https://www.bol.com/be/nl/s/?searchtext=x", "https://192.168.1.4/p/1", "https://www.google.com/x/y", "https://www.bol.com/", "x"):
+        with pytest.raises(ValueError):
+            coord.search.start(bad)
+
+
+async def test_google_shopping_through_your_own_key(hass, entry, web, hass_ws_client):  # noqa: F811
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "serpapi_key": "k" * 32})
+    coord = await setup(hass, entry)
+    asked = []
+
+    async def call(_hass, key, params):
+        asked.append(params["engine"])
+        if params["engine"] == "google_shopping":
+            return {"shopping_results": [
+                {"title": "Sony WH-1000XM5 Zwart", "source": "Onbekend", "price": "€ 270,00", "extracted_price": 270.0, "thumbnail": "https://t.example/1.jpg",
+                 "immersive_product_page_token": "tok"}, {"title": 5}, None, {"title": "Hoesje Sony WH-1000XM5", "price": "€ 9"}]}
+        return {"product_results": {"stores": [
+            {"name": "Megekko", "link": "https://www.google.com/url?url=https%3A%2F%2Fwww.megekko.nl%2Fproduct%2Fsony-wh-1000xm5-zwart&x=1", "price": "€ 279,00",
+             "extracted_price": 279.0, "tag": "Door Shoparize"},
+            {"name": "Fnac", "price": "€ 305,00", "extracted_price": 305}, {"name": "US Shop", "link": "https://us.example.com/p/12", "price": "$200"}]}}
+    with patch.object(serpapi, "_call", call):
+        s = coord.search.start("sony wh-1000xm5")
+        view = await done(s)
+        assert any(x.startswith("Google Shopping") for x in view["items"][0]["sources"]) and view["items"][0]["price"] == 270.0
+        coord.search.pick(s.id, view["items"][0]["id"])
+        rows = by_id(await done(s))
+    assert asked == ["google_shopping", "google_immersive_product"]
+    assert rows["a_megekko_nl"]["state"] == "found" and rows["a_megekko_nl"]["sure"]
+    assert rows["fnac_be"]["price"] == 305 and rows["fnac_be"]["state"] == "maybe" and rows["fnac_be"]["via"] == "google"     # a price, no page
+    # the key stays here
+    assert coord.settings_get()["serpapi_set"] is True and "k" * 32 not in str(coord.settings_get()) + str(coord.export_backup())
+    from custom_components.argus import devtools, diagnostics
+    assert "k" * 32 not in str(devtools.dump(coord)) and "k" * 32 not in str(await diagnostics.async_get_config_entry_diagnostics(hass, entry))
+    # ticking the price without a page follows that price
+    res = await coord.search.follow(s.id, ["fnac_be"])
+    assert coord.store["offers"][res["id"]]["fnac_be"]["last_price"] == 305
+
+
+async def test_serpapi_errors_never_show_the_key(hass, entry, aioclient_mock):  # noqa: F811
+    await setup(hass, entry)
+    aioclient_mock.get(serpapi.API_URL, status=401, json={"error": "Invalid API key"})
+    with pytest.raises(ValueError, match="doesn't accept your key") as err:
+        await serpapi.shopping(hass, "secretsecretsecret", "x", "be")
+    assert "secretsecret" not in str(err.value)
+    aioclient_mock.clear_requests()
+    aioclient_mock.get(serpapi.API_URL, text="<html>", status=200)
+    assert await serpapi.shopping(hass, "secretsecretsecret", "x", "be") == []
+
+
+async def test_search_websocket_and_standard_shops(hass, entry, web, hass_ws_client):  # noqa: F811
+    coord = await setup(hass, entry)
+    ws = await hass_ws_client(hass)
+
+    async def ask(**msg):
+        await ws.send_json_auto_id(msg)
+        return await ws.receive_json()
+    r = await ask(type="argus/search", action="start", query="sony wh-1000xm5")
+    assert r["success"] and r["result"]["busy"]
+    sid = r["result"]["id"]
+    await done(coord.search.get(sid))
+    r = await ask(type="argus/search", action="state", session=sid)
+    assert r["result"]["items"]
+    assert (await ask(type="argus/search", action="pick", session=sid, item="nope"))["success"] is False
+    assert (await ask(type="argus/search", action="cancel", session=sid))["success"]
+    assert (await ask(type="argus/search", action="state", session=sid))["success"] is False
+    assert (await ask(type="argus/shop_settings/standard", accept=False))["success"] is False
+    r = await ask(type="argus/shop_settings/standard", accept=True)
+    assert r["success"] and r["result"]["shops"] > 20
+    await hass.async_block_till_done()
+    opts = entry.options
+    assert opts["country"] == "benl" and {"amazon_uk", "amazon_it"} <= {s["id"] for s in opts["shop_profile"]["shops"]}
+
+
+def test_standard_shops_keep_what_you_have():
+    starter = shops.load_starter()
+    mine = {**starter, "shops": [{**starter["shops"][0], "name": "Mijn Amazon"}], "finders": []}
+    merged, added = shops.merge_starter(mine, starter)
+    assert merged["shops"][0]["name"] == "Mijn Amazon" and len(merged["shops"]) == len(starter["shops"]) and "Tweakers Pricewatch" in added
+    assert shops.merge_starter(merged, starter)[1] == []
+
+
+def test_belgium_and_the_netherlands_together():
+    both = shops.validate_settings(shops.load_starter(), "benl")
+    by = {s["id"]: s for s in both["shops"]}
+    assert by["coolblue_be"]["domain"] == "coolblue.be" and by["coolblue_nl"]["domain"] == "coolblue.nl" and by["coolblue_nl"]["name"].endswith("(NL)")
+    assert "krefel" in by and sum(s["domain"] == "bol.com" for s in both["shops"]) == 1
+    finders = {f["id"] for f in both["finders"]}
+    assert {"tweakers", "kieskeurig", "kieskeurig_nl"} <= finders and "tweakers_nl" not in finders
+    amazons = {s["domain"] for s in both["shops"] if s["reader"] == "marketplace"}
+    assert amazons == {"amazon.com.be", "amazon.nl", "amazon.fr", "amazon.de", "amazon.it", "amazon.es", "amazon.co.uk"}
+
+
+def test_pounds_become_euros(rate):
+    p = parse_page("amazon_uk", amazon("Sony WH-1000XM5", "200.00", "£"))
+    assert p.price == 250.0 and p.foreign == (200.0, "GBP")
+    assert parse_page("amazon_uk", amazon("Sony WH-1000XM5", "240.00", "€")).price == 240.0        # Amazon already shows euros
+    del currency.RATES["GBP"]
+    assert parse_page("amazon_uk", amazon("Sony WH-1000XM5", "200.00", "£")).price is None      # never a guess
+    assert currency.parse_rates("<Cube currency='USD' rate='1.1'/><Cube currency='GBP' rate='0.8612'/>") == {"GBP": 0.8612}
+    currency.set_rates({"GBP": 0.86})
+    currency.set_rates({"GBP": 0.861})
+    assert currency.RATES["GBP"] == 0.86                                      # a small move isn't a price drop

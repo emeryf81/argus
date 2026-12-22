@@ -20,7 +20,7 @@
 //    ARGUS" adds the product you are looking at.
 // 2) Browser relay: while Home Assistant is open, this browser fetches the shop pages that fail on
 //    the server in the background, with your own connection, and sends the prices.
-// 3) Continuous check (switch on in the Tampermonkey menu or under Manage → Userscript): while a
+// 3) Continuous check (switch on in the Tampermonkey menu or under More → Userscript): while a
 //    Home Assistant tab is open, this browser keeps checking by itself: first links without any price,
 //    then searches for the product at shops that have no link yet, then shops the server can't fetch. Calm: every
 //    site at most twice a minute, a search at most once every 2 minutes, a site that blocks is left alone for 1 h.

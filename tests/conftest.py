@@ -10,7 +10,7 @@ PKG = Path(__file__).parent.parent / "custom_components" / "argus"
 pkg = types.ModuleType("argus_pkg")
 pkg.__path__ = [str(PKG)]
 sys.modules["argus_pkg"] = pkg
-for name in ("const", "i18n", "models", "shops", "parsers", "csv_import"):
+for name in ("const", "currency", "i18n", "models", "shops", "parsers", "csv_import"):
     spec = importlib.util.spec_from_file_location(f"argus_pkg.{name}", PKG / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
     sys.modules[f"argus_pkg.{name}"] = mod

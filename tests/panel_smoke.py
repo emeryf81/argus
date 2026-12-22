@@ -77,15 +77,38 @@ LOG = {"entries": [{"ts": NOW - 60, "level": "ok", "kind": "check", "message": "
                     "source": "auto", "results": {"bol": {"ok": True, "price": 289.0}}, "url": "https://bol.example/p"}],
        "total": 1, "more": False, "facets": {"kind": {"check": 1}, "retailer": {"bol": 1}, "source": {"auto": 1}, "level": {"ok": 1}},
        "kinds": {"check": "Shop check", "price": "Price"}}
-PREVIEW = {"id": "pabc123", "existing": False, "url": "https://www.bol.com/be/nl/p/x/1/", "retailer": "bol", "error": "blocked (HTTP 403)", "needs_details": True, "name": "Sony WH-1000XM5", "brand": "Sony",
-           "ean": "4548736132580", "ean_sure": True, "mpn": None, "image": None, "price": 289.0, "category": "electronics", "pages": [],
-           "shops": [{"id": "bol", "label": "bol", "categories": [], "suggested": True, "found": True, "price": 289.0},
-                     {"id": "amazon_be", "label": "Amazon", "categories": ["electronics"], "suggested": True, "found": False, "price": None},
-                     {"id": "standaard", "label": "Standaard Boekhandel", "categories": ["books"], "suggested": False, "found": False, "price": None}]}
-ANSWERS = {"argus/product/preview": PREVIEW, "argus/overview": OVERVIEW, "argus/collection": {"products": [PRODUCT]}, "argus/settings/get": SETTINGS,
+
+
+def item(n, title, price, *sources):
+    return {"id": f"i{n}", "title": title, "image": None, "price": price, "sources": list(sources)}
+
+
+def shop(rid, name, region, state="none", price=None, sure=True, **kw):
+    return {"id": rid, "name": name, "domain": f"{rid}.example", "new": False, "region": region, "state": state, "sure": sure, "price": price,
+            "title": "Sony WH-1000XM5 wireless headphones" if price else None, "url": f"https://{rid}.example/p" if price else None,
+            "via": None, "error": None, "foreign": None, **kw}
+
+
+SRC = [{"id": "google_shopping", "name": "Google Shopping", "state": "failed", "n": 0, "error": "blocked"},
+       {"id": "tweakers", "name": "Tweakers", "state": "ok", "n": 3, "error": None},
+       {"id": "kieskeurig", "name": "Kieskeurig", "state": "none", "n": 0, "error": None}]
+FIND = {"id": "s1", "query": "Sony WH-1000XM5", "kind": "name", "stage": "items", "busy": False, "error": None, "needs_details": False,
+        "sources": SRC, "items": [item(1, "Sony WH-1000XM5 wireless noise cancelling headphones black", 289.0, "Tweakers", "bol"),
+                                  item(2, "Sony WH-1000XM5 silver", 299.0, "bol"), item(3, "Sony WH-1000XM4", 199.0, "Tweakers")],
+        "product": None, "source_url": None, "shops": []}
+PICKED = {**FIND, "stage": "shops", "product": {"id": None, "name": "Sony WH-1000XM5", "brand": "Sony", "ean": "4548736132580", "image": None},
+          "shops": [shop("krefel", "Krëfel", "be", "found", 299.0), shop("exellent", "Exellent", "be", "found", 269.95, new=True, via="shoparize"),
+                    shop("fnac", "Fnac", "be", "maybe", 310.0, sure=False), shop("vandenborre", "Vanden Borre", "be"),
+                    shop("bol", "bol", "nl", "found", 289.0), shop("coolblue", "Coolblue", "nl", "failed", error="blocked (HTTP 403)"),
+                    shop("amazon_be", "Amazon.com.be", "amazon", "found", 301.5), shop("amazon_uk", "Amazon.co.uk", "amazon", "found", 281.2, foreign=[239.0, "GBP"]),
+                    shop("amazon_de", "Amazon.de", "amazon"), shop("amazon_fr", "Amazon.fr", "amazon", "busy")]}
+UNREAD = {**FIND, "kind": "url", "needs_details": True, "error": "blocked (HTTP 403)", "items": []}
+SEARCH = {"start": FIND, "state": PICKED, "pick": PICKED, "back": FIND, "cancel": {},
+          "follow": {"id": "pabc123", "name": "Sony WH-1000XM5", "existing": False, "followed": 3, "searching": 1, "price": 269.95}}
+ANSWERS = {"argus/overview": OVERVIEW, "argus/collection": {"products": [PRODUCT]}, "argus/settings/get": SETTINGS,
            "argus/product": PRODUCT, "argus/log": LOG, "argus/ticker": {"items": []}, "argus/notify/get": NOTIFY}
-SECTIONS = {"prices": ["today", "confirm", "all", "dset"], "overview": ["cost", "shops"], "log": ["all", "checks", "errors"],
-            "manage": ["add", "import", "links", "notify", "shops", "lab", "settings", "userscript", "backup", "legal", "about", "secret"]}
+SECTIONS = {"find": ["search"], "prices": ["today", "confirm", "all", "dset"], "overview": ["cost", "shops"], "log": ["all", "checks", "errors"],
+            "manage": ["menu", "import", "links", "notify", "shops", "lab", "settings", "userscript", "backup", "legal", "about", "secret"]}
 
 
 def main():
@@ -109,10 +132,11 @@ def main():
         page.route("**/argus_static/**", lambda r: r.fulfill(status=404, body=""))
         page.set_content("<html><body></body></html>")
         page.add_script_tag(content=PANEL.read_text())
-        page.evaluate("""(a) => {
+        page.evaluate("""([a, s]) => {
           const el = document.createElement('argus-panel'); document.body.appendChild(el); window.__el = el;
-          el.hass = { user: { is_admin: true }, language: 'en', callWS: async (m) => JSON.parse(JSON.stringify(a[m.type] ?? {})) };
-        }""", ANSWERS)
+          el.hass = { user: { is_admin: true }, language: 'en', callWS: async (m) => {
+            (window.__calls ??= []).push(m); return JSON.parse(JSON.stringify((m.type === "argus/search" ? s[m.action] : a[m.type]) ?? {})); } };
+        }""", [ANSWERS, SEARCH])
         page.wait_for_timeout(800)
         for sec, subs in SECTIONS.items():
             for sub in subs:
@@ -124,22 +148,53 @@ def main():
                     page.evaluate("() => { window.__el._rendered = false; window.__el.shadowRoot.innerHTML = ''; }")
         import os
         shots = os.environ.get("SHOT_DIR")
-        cur[0] = "add preview"
-        page.evaluate("() => { const e = window.__el; e.state.section = 'manage'; e.state.sub.manage = 'add'; e.render(true); }")
-        page.wait_for_timeout(200)
-        page.evaluate("() => { const r = window.__el.shadowRoot; r.getElementById('a_q').value = 'Sony WH-1000XM5'; r.getElementById('a_look').click(); }")
-        page.wait_for_timeout(600)
-        if not page.evaluate("() => !!window.__el.shadowRoot.querySelector('.pshops')"):
-            crashed.append("add preview")
-        if shots:
-            page.set_viewport_size({"width": 1280, "height": 900})
-            page.screenshot(path=f"{shots}/add.png", full_page=True)
-            page.evaluate("() => { const e = window.__el; e.state.section = 'prices'; e.state.sub.prices = 'all'; e.render(true); }")
-            page.wait_for_timeout(600)
-            page.screenshot(path=f"{shots}/list.png", full_page=True)
-            page.evaluate("() => { const e = window.__el; e.state.section = 'prices'; e.state.sub.prices = 'confirm'; e.render(true); }")
-            page.wait_for_timeout(600)
-            page.screenshot(path=f"{shots}/confirm.png", full_page=True)
+        def shot(name, width=1280, height=900):
+            if shots:
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_timeout(500)
+                page.screenshot(path=f"{shots}/{name}.png", full_page=True)
+
+        def expect(cond, what):
+            if not page.evaluate("() => { const r = window.__el.shadowRoot, f = window.__el.state.find; return !!(" + cond + "); }"):
+                crashed.append(what)
+
+        # search -> pick the item -> tick the shops -> follow
+        cur[0] = "search"
+        page.evaluate("() => { const e = window.__el; e.state.section = 'find'; e.render(true); }")
+        shot("find")
+        page.locator("#f_q").fill("Sony WH-1000XM5")
+        page.locator("#f_q").press("Enter")
+        page.locator("[data-pick]").first.wait_for()
+        expect("r.querySelectorAll('[data-pick]').length === 3", "items")
+        shot("items")
+        page.locator("[data-pick]").first.click()
+        page.locator("[data-tick]").first.wait_for()
+        expect("f.ticked.size === 0 && r.getElementById('f_follow').disabled", "nothing is ticked for you")
+        page.locator("[data-tick=krefel]").check()
+        page.locator("[data-tick=vandenborre]").check()
+        page.locator("[data-tickall=amazon]").click()
+        expect("f.ticked.size === 4", "tick all")
+        page.locator("#f_target").fill("250")
+        shot("shops")
+        shot("shops_phone", 390, 800)
+        page.locator("#f_follow").click()
+        page.locator(".fdone").wait_for()
+        call = page.evaluate("() => window.__calls.filter((m) => m.action === 'follow')")[0]
+        if sorted(call["shops"]) != ["amazon_be", "amazon_uk", "krefel", "vandenborre"] or call["target_price"] != 250:
+            crashed.append(f"follow: {call}")
+        shot("done")
+        cur[0] = "unreadable page"
+        page.evaluate("(v) => { const e = window.__el; e.state.find.done = null; e.state.find.view = v; e.render(true); }", UNREAD)
+        expect("r.getElementById('d_go')", "details form")
+        cur[0] = "first start"
+        page.evaluate("() => { const e = window.__el; e.state.find.view = null; e.state.data.shop_settings = { imported: false, ready: false, legal_version: 1 }; e.render(true); r = e.shadowRoot; r.getElementById('f_start').click(); }")
+        expect("r.getElementById('ss_country')", "standard shops")
+        shot("start")
+        page.evaluate("(o) => { const e = window.__el; e.closeDialog(true); e.state.data.shop_settings = o; }", OVERVIEW["shop_settings"])
+        for name, (sec, sub) in {"list": ("prices", "all"), "confirm": ("prices", "confirm"), "more": ("manage", "menu"), "settings": ("manage", "settings")}.items():
+            cur[0] = name
+            page.evaluate("([s, u]) => { const e = window.__el; e.state.section = s; e.state.sub[s] = u; e.render(true); }", [sec, sub])
+            shot(name)
         cur[0] = "dialog"
         page.evaluate("() => window.__el.openSet('pabc123')")
         page.wait_for_timeout(300)

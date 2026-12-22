@@ -17,6 +17,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlparse, urlsplit, urlunsplit
 
 from .const import CATEGORIES, GENERIC_SHOPS
+from .currency import currency_of, to_eur
 from .i18n import T
 from .models import gtin_check, gtin_key, is_isbn, normalize_gtin, parse_price
 from .shops import PROFILE, all_domains, reader_of, site_root
@@ -36,6 +37,7 @@ class Parsed:
     sku: str | None = None
     brand: str | None = None
     category: str | None = None          # the shop's own category text (JSON-LD category / breadcrumb)
+    foreign: tuple[float, str] | None = None      # the price as the shop shows it, when that is not in euros
 
 
 # Why a shop page has no price. The structured availability (JSON-LD / schema.org) counts first; the words
@@ -384,7 +386,27 @@ def is_marketplace(retailer: str) -> bool:
     return any(_brand(dom) == _brand(s["domain"]) for s in PROFILE.values() if s["reader"] == "marketplace")
 
 
+PAGE_EURO_RE = re.compile(r'class="a-offscreen"[^>]*>\s*(€|EUR|£|GBP)|"priceCurrency"\s*:\s*"(EUR|GBP)"', re.I)
+
+
 def parse_page(retailer: str, page: str) -> Parsed:
+    """What a shop page says, with its price in euros: a shop that sells in pounds is converted (unless the page itself
+    shows euros, as Amazon can do for a visitor from abroad). Without an exchange rate there is no price."""
+    result = _parse_page(retailer, page)
+    cur = currency_of(retailer)
+    if cur == "EUR" and set(re.findall(r'"priceCurrency"\s*:\s*"([A-Za-z]{3})"', page)) == {"GBP"}:
+        cur = "GBP"                              # a British shop found through a comparison site
+    if cur == "EUR" or result.price is None:
+        return result
+    m = PAGE_EURO_RE.search(page)
+    if m and (m.group(1) or m.group(2)).upper() in ("€", "EUR"):
+        return result
+    result.foreign = (result.price, cur)
+    result.price, result.list_price = to_eur(result.price, cur), to_eur(result.list_price, cur)
+    return result
+
+
+def _parse_page(retailer: str, page: str) -> Parsed:
     """What a shop page says: price, title, image, and the identity of its product (barcodes, model number, brand)."""
     if bot_wall(page):                             # the shop doesn't want automated visits: blocked, never "no price"
         return Parsed(None, blocked=True)
@@ -479,7 +501,7 @@ ACCESSORY_RE = re.compile(
 # Dutch and German glue words together: "Beschermhoes", "Displayfolie", "Autolader": an accessory word at the end of a longer word
 COMPOUND_ACCESSORY_RE = re.compile(r"\b\w{3,}(?:hoes|hoesje|hoesjes|tasje|folie|houder|beugel|lader|oplader|kabel|snoer|sleeve|etui|halterung|schutzh[uü]lle)\b", re.I)
 
-# your own words (Manage → Settings → Product filter): extra words that are never the product, and exceptions
+# your own words (More → Settings → Product filter): extra words that are never the product, and exceptions
 _USER_BLOCK: re.Pattern | None = None
 _USER_ALLOW: re.Pattern | None = None
 

@@ -6,6 +6,7 @@ import logging
 import random
 import time
 from collections import deque
+from contextvars import ContextVar
 from typing import Any
 from urllib.parse import urljoin, urlparse
 
@@ -13,9 +14,10 @@ import aiohttp
 
 from .i18n import T
 from .models import gtin_key
-from .parsers import (TITLE_DOUBT, TITLE_OK, Parsed, accessory_word, bot_wall, is_search_url, parse_page, product_identity,
+from .parsers import (TITLE_DOUBT, TITLE_OK, Parsed, accessory_word, bot_wall, is_marketplace, is_search_url, parse_page, product_identity,
                       product_match, search_candidates, title_score, url_key, wrong_product)
 from .const import RETAILERS
+from .currency import RATES_URL, currency_of, due as rates_due, parse_rates, set_rates, STATE as RATE_STATE
 from .finders import offers, product_pages
 from .shops import active_finders, shop_names, all_domains, domain_of, finder_address, finder_key, home_of, ready, search_address
 
@@ -39,6 +41,9 @@ BROWSER_HEADERS = {
 # and a search at most once every 2 minutes per site.
 DOMAIN_GAP = 30.0
 SEARCH_GAP = 120.0
+# You are waiting for the answer (the search page): a single product, so a short pause per site is polite enough.
+QUICK: ContextVar[bool] = ContextVar("argus_quick", default=False)
+QUICK_GAP = 3.0
 EAN_CANDIDATE_MIN = 0.2      # a search for the barcode itself: even a weak title match is worth a look at the page
 NAME_CANDIDATE_MIN = TITLE_DOUBT
 VERIFY_PAGES = 2             # product pages looked at per search before giving up
@@ -150,6 +155,7 @@ class Fetcher:
         self.min_delay = 4.0
         self.blocks: dict[str, int] = {}
         self.no_autopause: set[str] = set()
+        self.on_rates: Any = None      # callback after new exchange rates, set by the coordinator
         self.on_pause = None   # callback(retailer, hours), set by the coordinator
         self.blocked_until: dict[str, float] = {}
         self.discover_error: dict[str, str | None] = {}   # why the last search found nothing, per shop
@@ -287,8 +293,9 @@ class Fetcher:
     def next_free(self, url_or_site: str, search: bool = False) -> float:
         """Seconds until this site may be asked again (searches: also the search gap)."""
         site = site_of(url_or_site) if "/" in url_or_site else url_or_site
-        due = self.last_request.get(site, 0) + self.domain_gap
-        if search:
+        quick = QUICK.get()
+        due = self.last_request.get(site, 0) + (min(self.domain_gap, QUICK_GAP) if quick else self.domain_gap)
+        if search and not quick:
             due = max(due, self.last_search.get(site, 0) + self.search_gap)
         return max(0.0, due - time.time())
 
@@ -304,9 +311,17 @@ class Fetcher:
         if self._curl_ok is None:
             await self.async_setup()
         site = site_of(url)
+        if currency_of(retailer) != "EUR":
+            await self._ensure_rates()
+        quick = QUICK.get()
         lock = self._locks.setdefault(site, asyncio.Lock())      # one request at a time per site
-        async with lock:
-            await self._wait_turn(site, search)
+        while True:                                              # waiting is done without the lock: a search you wait
+            await self._wait_turn(site, search)                  # for isn't held up by a background round
+            await lock.acquire()
+            if self.next_free(site, search) <= 0:
+                break
+            lock.release()
+        try:
             origin = home_of(retailer)
             if not ready():      # withdrawn while waiting for this site's turn
                 raise NotReady(T("no shop settings imported (or their terms not accepted): nothing is fetched"))
@@ -316,8 +331,8 @@ class Fetcher:
                     await self._request(retailer, origin)
                 except Exception:  # noqa: BLE001
                     pass
-                await asyncio.sleep(2 + random.random() * 2)
-            await asyncio.sleep(self.min_delay + random.random() * 3)
+                await asyncio.sleep(0.5 + random.random() if quick else 2 + random.random() * 2)
+            await asyncio.sleep(min(self.min_delay, 0.5) + random.random() if quick else self.min_delay + random.random() * 3)
             if not ready():      # withdrawn while waiting for this site's turn
                 raise NotReady(T("no shop settings imported (or their terms not accepted): nothing is fetched"))
             try:
@@ -326,6 +341,26 @@ class Fetcher:
                 self.last_request[site] = time.time()
                 if search:
                     self.last_search[site] = time.time()
+        finally:
+            lock.release()
+
+    async def _ensure_rates(self) -> None:
+        """The daily exchange rates of the European Central Bank, for shops that don't sell in euros. Once a day."""
+        if not rates_due():
+            return
+        from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+        RATE_STATE["tried"] = time.time()
+        try:
+            async with async_get_clientsession(self._hass).get(RATES_URL, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                rates = parse_rates(await resp.text()) if resp.status == 200 else {}
+        except Exception as err:  # noqa: BLE001 - prices in another currency then wait for the next try
+            _LOGGER.debug("exchange rates not available: %s", err)
+            return
+        if rates:
+            set_rates(rates)
+            if self.on_rates:
+                self.on_rates()
 
     def reset_cooldowns(self, retailer: str | None = None) -> None:
         if retailer is None:
@@ -382,6 +417,8 @@ class Fetcher:
         if parsed.blocked:
             self._note_block(retailer)
             return None, status, size, T("blocked (captcha / bot protection)")
+        if parsed.price is None and parsed.foreign:
+            return None, status, size, T("the price is in {currency} and there is no exchange rate yet", currency=parsed.foreign[1])
         if parsed.price is None and not parsed.unavailable:
             return None, status, size, T("price not found on the page")
         self.blocks[retailer] = 0
@@ -445,10 +482,11 @@ class Fetcher:
         self.discover_quality.pop(key, None)
         self._maybe.pop(key, None)
         ean = gtin_key(product.get("ean")) and (product.get("ean") or "").strip()
+        quick = QUICK.get()                               # you are waiting: the two surest searches, no web search per shop
         shop_ean = ("ean", u) if not url and ean and (u := search_address(retailer, None, ean)) else None
         names: list[tuple[str, str]] = [("name", url)] if url else []
         if not url and product.get("name"):
-            for q in search_variants(product)[:3]:
+            for q in search_variants(product)[: 2 if quick else 3]:
                 u = search_address(retailer, q, ean)
                 if u and u not in [n[1] for n in names] and (not shop_ean or u != shop_ean[1]):
                     names.append(("name", u))
@@ -471,7 +509,7 @@ class Fetcher:
             if found or stop:
                 return done(found, shop_ean[0] if found else None)
         if finders:
-            for how, loader in (("agg", self._harvested), ("web", self._web_results)):
+            for how, loader in (("agg", self._harvested), ("web", self._web_results))[: 1 if quick else 2]:
                 cands = await loader(retailer, product, skip)
                 for cand in cands[:FINDER_VERIFY]:
                     verdict = await self._verify(retailer, cand["url"], product)
@@ -575,15 +613,21 @@ class Fetcher:
                 merged: dict[str, list[dict[str, Any]]] = {}
                 others: list[dict[str, Any]] = []
                 ean = gtin_key(product.get("ean")) and (product.get("ean") or "").strip()
-                for finder in active_finders("aggregator"):
-                    for query in [q for q in (ean, search_terms(product)) if q]:
-                        links, new = await self._finder_links(finder, query, product, frozenset())
+                finders = active_finders("aggregator")
+                queries = [q for q in (ean, search_terms(product)) if q]
+
+                async def ask(finder: dict[str, Any]) -> list[tuple[dict[str, list[dict[str, Any]]], list[dict[str, Any]]]]:
+                    for query in queries:
+                        res = await self._finder_links(finder, query, product, frozenset())
+                        if res[0] or res[1]:
+                            return [res]          # the barcode search answered: no need for the name search
+                    return []
+                for answers in await asyncio.gather(*(ask(f) for f in finders)):      # different sites: at the same time
+                    for links, new in answers:
                         for rid, items in links.items():
                             seen = {x["url"] for x in merged.setdefault(rid, [])}
                             merged[rid].extend(i for i in items if i["url"] not in seen)
                         others.extend(o for o in new if o["domain"] not in {x["domain"] for x in others})
-                        if links or new:
-                            break                 # the barcode search answered: no need for the name search
                 self._harvest[pid] = cached = (time.time(), merged, others)
         return cached[1], cached[2]
 
@@ -624,14 +668,16 @@ class Fetcher:
             if len(cands) >= max_pages:
                 break
         if ean and len(cands) < 2:                   # the shops' own barcode search
-            for rid in [r for r in RETAILERS if search_address(r, None, ean)][:4]:
+            async def ask(rid: str) -> tuple[str, str, str]:
                 try:
                     status, page = await self._get(rid, search_address(rid, None, ean) or "", search=True)
                 except Exception:  # noqa: BLE001 - also NotReady / Aborted: then there is simply nothing
+                    return rid, "", ""
+                return (rid, "", "") if status >= 400 or bot_wall(page) else (rid, page, (self.final_url.get(rid) or "").split("#")[0])
+            able = sorted((r for r in RETAILERS if search_address(r, None, ean)), key=is_marketplace)    # one Amazon is enough
+            for rid, page, final in await asyncio.gather(*(ask(r) for r in able[:5])):
+                if not page:
                     continue
-                if status >= 400 or bot_wall(page):
-                    continue
-                final = (self.final_url.get(rid) or "").split("#")[0]
                 if final and not is_search_url(final) and site_of(final) == site_of(search_address(rid, None, ean) or ""):
                     add(rid, final)
                 for cand in search_candidates(rid, page, probe)[:1]:
@@ -715,7 +761,8 @@ class Fetcher:
         self._trace(retailer, "page", url, t0, status, len(page or ""), url if verdict == "ok" else None,
                     None if verdict == "ok" else reason, product.get("id"))
         self.page_info[url] = {"title": (parsed.title or "")[:300], "price": parsed.price, "image": parsed.image,
-                               "gtins": list(parsed.gtins), "mpn": parsed.mpn, "reason": reason}
+                               "gtins": list(parsed.gtins), "mpn": parsed.mpn, "brand": parsed.brand, "reason": reason, "foreign": parsed.foreign,
+                               "unavailable": parsed.unavailable}
         if len(self.page_info) > 500:
             for k in list(self.page_info)[:100]:
                 del self.page_info[k]
