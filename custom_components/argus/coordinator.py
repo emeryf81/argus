@@ -1558,7 +1558,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 manual_price = _UNSET
             else:
                 if is_search_url(str(url)):
-                    raise LocalizedError("This is a search page, not a product page. Use 🔎 Find to search it, or paste the page of the product itself.")
+                    raise LocalizedError("This is a search page, not a product page. Use Find to search it, or paste the page of the product itself.")
                 try:
                     new = normalize_url(str(url))
                 except ValueError as err:

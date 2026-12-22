@@ -146,6 +146,8 @@ def main():
                 if page.evaluate("() => !!window.__el.shadowRoot.getElementById('crash_reload')"):
                     crashed.append(cur[0])
                     page.evaluate("() => { window.__el._rendered = false; window.__el.shadowRoot.innerHTML = ''; }")
+                elif "<svg" in page.locator(".wrap").inner_text():      # an icon that was escaped like ordinary text
+                    crashed.append(f"{cur[0]}: icon shown as text")
         import os
         shots = os.environ.get("SHOT_DIR")
         def shot(name, width=1280, height=900):

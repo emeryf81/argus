@@ -30,10 +30,10 @@ from .const import CATEGORIES, DEFAULT_CATEGORY, RETAILERS
 from .finders import _named, public_host, result_items
 from .i18n import LocalizedError, T
 from .models import gtin_key, normalize_gtin, product_id
-from .parsers import (COLORS, TITLE_DOUBT, TITLE_OK, _fold, _has_digit, accessory_word, bot_wall, clean_title, guess_category,
+from .parsers import (COLORS, TITLE_DOUBT, TITLE_OK, _fold, _has_digit, accessory_word, clean_title, guess_category,
                       is_marketplace, is_search_url, normalize_url, product_code_url, product_identity, retailer_from_url,
                       slug_title, title_score, tokens, url_key)
-from .shops import (CATEGORY_OF, PROFILE, STATE, active_finders, auto_shop_id, domain_of, main_country, reader_of, ready,
+from .shops import (CATEGORY_OF, STATE, active_finders, auto_shop_id, domain_of, main_country, reader_of, ready,
                     region_of, search_address, shop_names, shops_for_category)
 
 _LOGGER = logging.getLogger(__name__)
