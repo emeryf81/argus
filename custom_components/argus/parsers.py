@@ -450,10 +450,11 @@ def is_marketplace(retailer: str) -> bool:
 
 def page_currency(retailer: str, page: str, parsed: Parsed) -> str:
     """What the price of a page is in: what that price itself says; else the currency of the shop. Of a shop ARGUS found
-    itself, or one you added, nobody said the currency: pounds when its page knows nothing else."""
+    itself, or one you added, nobody said the currency: pounds when its page mentions nothing else, so without a single euro on it."""
     if parsed.currency:
         return parsed.currency
-    if retailer.startswith(("a_", "c_")) and set(re.findall(r'"priceCurrency"\s*:\s*"([A-Za-z]{3})"', page)) == {"GBP"}:
+    if retailer.startswith(("a_", "c_")) and set(re.findall(r'"priceCurrency"\s*:\s*"([A-Za-z]{3})"', page)) == {"GBP"} \
+            and not re.search(r"€|&euro;|&#8364;|&#x20ac;|\\u20ac|\bEUR\b", page, re.I):
         return "GBP"
     return currency_of(retailer)
 

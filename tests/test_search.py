@@ -567,6 +567,8 @@ def test_the_currency_belongs_to_the_price_itself(rate):
     assert parse_page("bol", '<i itemprop="priceCurrency" content="GBP"></i><i itemprop="price" content="80"></i>').price == 100
     meta = '<meta property="product:price:amount" content="100"><script>{"priceCurrency":"GBP"}</script>'
     assert parse_page("krefel", meta).price == 100 and parse_page("a_shop_uk", meta).price == 125
+    for euro in ("<b>€ 100</b>", "<b>&euro; 100</b>", '{"currency":"EUR"}', '"\\u20ac 100"'):     # it sells in euros; the pounds are of something else
+        assert parse_page("a_shop_uk", meta + euro).price == 100
     box = 'name="items[0.base][customerVisiblePrice][%s]" value="%s"'
     assert parse_page("amazon_uk", f'<input {box % ("currencyCode", "EUR")}><input {box % ("amount", "240.00")}>').price == 240
     assert parse_page("amazon_uk", f'<input {box % ("amount", "240.00")}><input {box % ("currencyCode", "GBP")}>').price == 300
