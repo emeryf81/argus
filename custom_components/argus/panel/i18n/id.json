@@ -1088,6 +1088,7 @@
 "View in the shop": "Lihat di toko",
 "{n} ARGUS notifications (quiet hours)": "{n} notifikasi ARGUS (jam tenang)",
 "No importable lines (every line has errors).": "Tidak ada baris yang dapat diimpor (setiap baris memiliki kesalahan).",
+"The settings were changed meanwhile: try again.": "Pengaturan telah diubah sementara itu: coba lagi.",
 "Accept the terms to import shop settings.": "Terima ketentuan untuk mengimpor pengaturan toko.",
 "Shop settings imported: {n} shops; terms accepted": "Pengaturan toko diimpor: {n} toko; ketentuan disetujui",
 "There are no shop settings yet: import a settings file.": "Belum ada pengaturan toko: impor file pengaturan.",

@@ -1088,6 +1088,7 @@
 "View in the shop": "在商店中查看",
 "{n} ARGUS notifications (quiet hours)": "{n} 条 ARGUS 通知（静音时段）",
 "No importable lines (every line has errors).": "没有可导入的行（每行都有错误）。",
+"The settings were changed meanwhile: try again.": "设置在此期间已被更改：请重试。",
 "Accept the terms to import shop settings.": "接受条款后才能导入商店设置。",
 "Shop settings imported: {n} shops; terms accepted": "已导入商店设置：{n} 家商店；已接受条款",
 "There are no shop settings yet: import a settings file.": "尚无商店设置：请导入设置文件。",

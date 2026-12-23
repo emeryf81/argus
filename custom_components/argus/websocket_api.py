@@ -191,11 +191,11 @@ async def ws_shop_settings_standard(hass, connection, msg):
     if msg["accept"] is not True:
         connection.send_error(msg["id"], "invalid_format", T("Accept the terms to import shop settings."))
         return
-    legal = coord.entry.options.get(CONF_LEGAL)
+    before = coord.entry.options
     starter = await hass.async_add_executor_job(load_starter)
     options = dict(coord.entry.options)            # read after the wait: nothing another administrator saved is undone
-    if options.get(CONF_LEGAL) != legal:
-        connection.send_error(msg["id"], "invalid_format", T("Accept the terms to import shop settings."))
+    if any(options.get(k) != before.get(k) for k in (CONF_LEGAL, "country")):       # terms withdrawn, or another country chosen
+        connection.send_error(msg["id"], "invalid_format", T("The settings were changed meanwhile: try again."))
         return
     old, country = options.get(CONF_SHOP_PROFILE), msg.get("country") or options.get("country") or "benl"
     try:

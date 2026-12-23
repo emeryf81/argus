@@ -1088,6 +1088,7 @@
 "View in the shop": "Im Shop ansehen",
 "{n} ARGUS notifications (quiet hours)": "{n} ARGUS-Benachrichtigungen (Ruhezeiten)",
 "No importable lines (every line has errors).": "Keine importierbaren Zeilen (jede Zeile hat Fehler).",
+"The settings were changed meanwhile: try again.": "Die Einstellungen wurden inzwischen geändert: Versuche es erneut.",
 "Accept the terms to import shop settings.": "Akzeptiere die Bedingungen, um Shop-Einstellungen zu importieren.",
 "Shop settings imported: {n} shops; terms accepted": "Shop-Einstellungen importiert: {n} Shops; Bedingungen akzeptiert",
 "There are no shop settings yet: import a settings file.": "Es gibt noch keine Shop-Einstellungen: Importiere eine Einstellungsdatei.",

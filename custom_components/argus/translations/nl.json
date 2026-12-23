@@ -343,7 +343,7 @@
         },
         "via": {
           "name": "Via",
-          "description": "Waar de prijs vandaan komt."
+          "description": "Waar de prijs vandaan komt. Vul je dit in, geef dan ook de munt op bij een winkel die niet in euro verkoopt."
         },
         "gtins": {
           "name": "Barcodes",

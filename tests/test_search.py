@@ -359,6 +359,16 @@ async def test_standard_shops_enable_the_new_finders_and_respect_other_changes(h
     assert entry.options["legal"] is None
     hass.config_entries.async_update_entry(entry, options={**entry.options, "legal": legal})
     await hass.async_block_till_done()
+
+    def other_country():
+        hass.loop.call_soon_threadsafe(lambda: hass.config_entries.async_update_entry(entry, options={**entry.options, "country": "nl"}))
+        return real()
+    with patch("custom_components.argus.shops.load_starter", other_country):
+        assert (await standard())["success"] is False                          # another administrator chose a country
+    await hass.async_block_till_done()
+    assert entry.options["country"] == "nl"
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "country": "be"})
+    await hass.async_block_till_done()
     assert (await standard())["success"]
     await hass.async_block_till_done()
     on = entry.options["finders"]

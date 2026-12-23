@@ -343,7 +343,7 @@
         },
         "via": {
           "name": "Via",
-          "description": "Where the price came from."
+          "description": "Where the price came from. With this set, also give the currency for a shop that does not sell in euros."
         },
         "gtins": {
           "name": "Barcodes",

@@ -1088,6 +1088,7 @@
 "View in the shop": "Bekijk in de winkel",
 "{n} ARGUS notifications (quiet hours)": "{n} ARGUS-meldingen (stille uren)",
 "No importable lines (every line has errors).": "Geen importeerbare regels (elke regel heeft fouten).",
+"The settings were changed meanwhile: try again.": "De instellingen zijn intussen gewijzigd: probeer opnieuw.",
 "Accept the terms to import shop settings.": "Aanvaard de voorwaarden om winkelinstellingen te importeren.",
 "Shop settings imported: {n} shops; terms accepted": "Winkelinstellingen geïmporteerd: {n} winkels; voorwaarden aanvaard",
 "There are no shop settings yet: import a settings file.": "Er zijn nog geen winkelinstellingen: importeer een instellingenbestand.",
