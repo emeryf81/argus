@@ -282,7 +282,7 @@ def test_products_with_the_same_path_stay_apart():
 async def test_rates_are_fetched_when_a_page_turns_out_to_be_in_pounds(hass, entry, web, html):  # noqa: F811
     coord = await setup(hass, entry)
     f = coord.fetcher
-    with patch.object(f, "_ensure_rates", AsyncMock()) as rates, patch.object(f, "_request", AsyncMock(return_value=(200, html))), \
+    with patch.object(f, "ensure_rates", AsyncMock()) as rates, patch.object(f, "_request", AsyncMock(return_value=(200, html))), \
             patch.object(f, "_wait_turn", AsyncMock()), patch("custom_components.argus.client.asyncio.sleep", AsyncMock()):
         await REAL_GET(f, "bol", "https://www.bol.com/be/nl/p/x/1/")
         rates.assert_awaited_once()
@@ -308,7 +308,7 @@ async def test_follow_confirms_only_what_was_on_screen(hass, entry, web):  # noq
     coord = await setup(hass, entry)
     s = coord.search.start(EAN)
     rows = by_id(await done(s))
-    seen = {r: rows[r]["url"] or "" for r in ("krefel", "vandenborre")}
+    seen = {r: rows[r]["url"] or (f"#{rows[r]['via']}" if rows[r]["via"] else "") for r in ("krefel", "vandenborre")}
     s.rows["krefel"]["url"] = "https://www.krefel.be/nl/p/something-else/99/"      # replaced after the panel drew it
     res = await coord.search.follow(s.id, ["krefel", "vandenborre"], pages=seen)
     assert set(coord.store["offers"][res["id"]]) == {"vandenborre"} and "krefel" in coord.store["candidates"][res["id"]]
@@ -376,7 +376,8 @@ async def test_the_browser_gets_no_local_addresses(hass, entry, web):  # noqa: F
         if "x.example" in url:
             raise ValueError("not a public address")
     with patch.object(coord.fetcher, "_check_public", check):
-        assert [i["retailer"] for i in (await RelayView._public(coord, work))["items"]] == ["a_y", "bol"]
+        assert [i["retailer"] for i in (await RelayView._public(coord, work, 40))["items"]] == ["a_y", "bol"]
+        assert [i["retailer"] for i in (await RelayView._public(coord, work, 1))["items"]] == ["a_y"]     # refused ones take no place
 
 
 async def test_confirming_later_respects_the_limit_of_found_shops(hass, entry, web):  # noqa: F811
@@ -392,3 +393,157 @@ async def test_confirming_later_respects_the_limit_of_found_shops(hass, entry, w
     assert "a_new_be" in coord.store["candidates"][pid] and "a_new_be" not in coord.store["auto_shops"]      # still waiting
     coord.store["auto_shops"].popitem()
     assert coord.answer_candidate(pid, "a_new_be", True) == 1
+
+
+def ld(*offers):
+    import json
+    return f'<script type="application/ld+json">{json.dumps({"@type": "Product", "name": "Sony WH-1000XM5", "url": "/p/sony-xm5/1/", "offers": list(offers)})}</script>'
+
+
+GBP80, EUR90 = {"price": "80", "priceCurrency": "GBP"}, {"price": "90", "priceCurrency": "EUR"}
+
+
+def test_offers_in_two_currencies_are_compared_in_euros(rate):
+    assert parse_page("bol", ld(GBP80, EUR90)).price == 90.0
+    assert parse_page("bol", ld(GBP80)).price == 100.0
+    was = {"priceSpecification": {"priceType": "https://schema.org/ListPrice", "price": "120", "priceCurrency": "EUR"}}
+    p = parse_page("bol", ld({**GBP80, **was}))
+    assert (p.price, p.list_price) == (100.0, 120.0)
+    was["priceSpecification"]["price"] = "95"
+    assert parse_page("bol", ld({**GBP80, **was})).list_price is None              # lower than what you pay now
+    del currency.RATES["GBP"]
+    assert parse_page("bol", ld(GBP80, EUR90)).price == 90.0 and parse_page("bol", ld(GBP80)).price is None
+
+
+def test_result_prices_are_in_euros(rate):
+    assert result_items(ld(GBP80), "shop.example", "sony wh-1000xm5")[0]["price"] == 100.0
+    assert result_items(ld({"price": "80"}), "amazon.co.uk", "sony wh-1000xm5")[0]["price"] == 100.0
+    del currency.RATES["GBP"]
+    assert result_items(ld(GBP80), "shop.example", "sony wh-1000xm5")[0]["price"] is None
+
+
+def test_the_parser_lab_shows_the_currency(rate):
+    from custom_components.argus import lab
+    assert "£80.00, €90.00" in str(lab.analyze("bol", ld(GBP80, EUR90), parse_page("bol", ld(GBP80, EUR90)), None))
+
+
+def test_a_bad_link_does_not_drop_the_results():
+    html = ('<a href="ftp://shop.example/p/sony-wh-1000xm5">Sony WH-1000XM5 ftp</a><a href="https://[bad/p/x">Sony WH-1000XM5 broken</a>'
+            '<a href="/p/sony-wh-1000xm5/1">Sony WH-1000XM5 zwart</a>')
+    assert [i["url"] for i in result_items(html, "shop.example", "sony wh-1000xm5")] == ["https://www.shop.example/p/sony-wh-1000xm5/1"]
+
+
+class Rates:
+    """The European Central Bank, answering slowly."""
+
+    def __init__(self, text):
+        self.text_, self.calls, self.status = text, 0, 200
+
+    def get(self, *_a, **_k):
+        self.calls += 1
+        return self
+
+    async def __aenter__(self):
+        await asyncio.sleep(0.02)
+        return self
+
+    async def __aexit__(self, *_a):
+        return False
+
+    async def text(self):
+        return self.text_
+
+
+@pytest.fixture
+def no_rate():
+    rates, state = dict(currency.RATES), dict(currency.STATE)
+    currency.RATES.pop("GBP", None)
+    currency.STATE.update(ts=0.0, tried=0.0)
+    yield
+    currency.RATES.clear()
+    currency.RATES.update(rates)
+    currency.STATE.update(state)
+
+
+async def test_a_running_rate_lookup_is_waited_for(hass, entry, web, no_rate):  # noqa: F811
+    coord = await setup(hass, entry)
+    ecb = Rates("<Cube currency='GBP' rate='0.8'/>")
+    with patch("homeassistant.helpers.aiohttp_client.async_get_clientsession", return_value=ecb):
+        async def late():
+            await coord.fetcher.ensure_rates()
+            return currency.RATES.get("GBP")
+        assert await asyncio.gather(late(), late()) == [0.8, 0.8] and ecb.calls == 1
+
+
+async def test_a_reported_price_in_pounds_fetches_the_rate(hass, entry, web, no_rate):  # noqa: F811
+    coord = await setup(hass, entry)
+    url = "https://www.krefel.be/nl/p/x/1/"
+    pid = (await coord.add_product(None, name="Sony WH-1000XM5", discover=False))["id"]
+    offer = coord.store["offers"].setdefault(pid, {}).setdefault("krefel", {"url": url, "history": []})
+    ecb = Rates("")
+    waiting = lambda: [i for i in coord.continuous_items(None)["items"] if i["url"] == url]  # noqa: E731
+    with patch("homeassistant.helpers.aiohttp_client.async_get_clientsession", return_value=ecb):
+        assert waiting()
+        await coord.rates_for("GBP")
+        with pytest.raises(ValueError, match="no exchange rate"):
+            coord.relay_result({"url": url, "price": 200, "currency": "GBP", "retailer": "krefel", "product": pid})
+        assert not waiting() and "relay_ts" not in offer            # not over and over, but again when there can be a rate
+        offer["relay_wait"] = currency.STATE["tried"] = 0
+        assert waiting()
+        ecb.text_ = "<Cube currency='GBP' rate='0.8'/>"
+        await hass.services.async_call(DOMAIN, "report_price", {"price": 200, "url": url, "currency": "GBP"}, blocking=True)
+    assert offer["last_price"] == 250
+
+
+async def test_another_item_does_not_reuse_the_offers_of_the_first(hass, entry, web):  # noqa: F811
+    coord = await setup(hass, entry)
+    s = coord.search.start("sony wh-1000xm5")
+    await done(s)
+    item = s.items[0]["id"]
+    first = coord.search.pick(s.id, item).product["id"]
+    coord.search.back(s.id)
+    assert coord.search.pick(s.id, item).product["id"] != first
+    coord.search.cancel(s.id)
+
+
+async def test_only_a_new_shop_does_not_open_every_shop(hass, entry, web):  # noqa: F811
+    coord = await setup(hass, entry)
+    s = coord.search.start(EAN)
+    await done(s)
+    s.new_shops["a_new_be"] = {"id": "a_new_be", "name": "New", "domain": "new.be", "found_by": None, "country": "be"}
+    coord.search._found(s, "a_new_be", "https://www.new.be/p/x", "Sony WH-1000XM5", 200.0, [], sure=True, how="agg")
+    pid = (await coord.search.follow(s.id, ["a_new_be"], pages={}))["id"]          # nothing seen: asked
+    assert "a_new_be" in coord.store["candidates"][pid]
+    assert coord.store["products"][pid]["shops"] == ["a_new_be"] and coord.shops_for(pid) == []
+    coord.answer_candidate(pid, "a_new_be", False)
+    assert coord.shops_for(pid) == []
+
+
+async def test_a_replaced_comparison_price_is_asked(hass, entry, web):  # noqa: F811
+    coord = await setup(hass, entry)
+    s = coord.search.start(EAN)
+    await done(s)
+    s.rows["krefel"].update(state="maybe", url=None, via="kelkoo", price=200.0)
+    pid = (await coord.search.follow(s.id, ["krefel"], pages={"krefel": "#shoparize"}))["id"]
+    assert "krefel" in coord.store["candidates"][pid]
+
+
+def settings(shops_):
+    return {"format": shops.SETTINGS_FORMAT, "version": shops.SETTINGS_VERSION, "shops": shops_}
+
+
+def test_both_countries_may_hold_twice_as_many_shops():
+    many = [{"id": f"s{n}", "name": f"S{n}", "domain": {"be": f"s{n}.be", "nl": f"s{n}.nl"}} for n in range(31)]
+    data = shops.validate_settings(settings(many))
+    assert len(shops.validate_settings(data, "benl")["shops"]) == 62
+    with pytest.raises(ValueError):
+        shops.validate_settings(settings([{"id": f"s{n}", "name": "S", "domain": f"s{n}.be"} for n in range(61)]))
+
+
+def test_dutch_versions_get_an_id_of_their_own():
+    long = "x" * 40
+    out = shops.validate_settings(settings([
+        {"id": "shop_be", "name": "A", "domain": {"be": "a.be", "nl": "a.nl"}}, {"id": "shop_nl", "name": "B", "domain": "b.nl"},
+        {"id": long, "name": "C", "domain": {"be": "c.be", "nl": "c.nl"}}]), "benl")["shops"]
+    ids = {s["domain"]: s["id"] for s in out}
+    assert len(ids) == 5 and len(set(ids.values())) == 5 and ids["b.nl"] == "shop_nl" and all(len(i) <= 40 for i in ids.values())

@@ -148,6 +148,7 @@ class Fetcher:
         self._warmed: set[str] = set()
         self._harvest: dict[str, tuple[Any, ...]] = {}   # product -> (time, offers per shop, offers at other shops)
         self._harvest_locks: dict[str, asyncio.Lock] = {}
+        self._rates_lock = asyncio.Lock()
         self.discover_quality: dict[tuple[str, str | None], str | None] = {}   # (shop, product) -> "ok" (surely) / "maybe" (you decide)
         self._maybe: dict[tuple[str, str | None], tuple[str, str] | None] = {}
         self.page_info: dict[str, dict[str, Any]] = {}       # address -> what its page said (title, price, picture…)
@@ -312,7 +313,7 @@ class Fetcher:
             await self.async_setup()
         site = site_of(url)
         if currency_of(retailer) != "EUR":
-            await self._ensure_rates()
+            await self.ensure_rates()
         quick = QUICK.get()
         lock = self._locks.setdefault(site, asyncio.Lock())      # one request at a time per site
         while True:                                              # waiting is done without the lock: a search you wait
@@ -344,26 +345,27 @@ class Fetcher:
         finally:
             lock.release()
         if POUNDS_RE.search(page or ""):                       # a shop ARGUS found itself can turn out to sell in pounds
-            await self._ensure_rates()
+            await self.ensure_rates()
         return status, page
 
-    async def _ensure_rates(self) -> None:
+    async def ensure_rates(self) -> None:
         """The daily exchange rates of the European Central Bank, for shops that don't sell in euros. Once a day."""
-        if not rates_due():
-            return
-        from homeassistant.helpers.aiohttp_client import async_get_clientsession
+        async with self._rates_lock:              # a lookup that is already running: wait for its answer
+            if not rates_due():
+                return
+            from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-        RATE_STATE["tried"] = time.time()
-        try:
-            async with async_get_clientsession(self._hass).get(RATES_URL, timeout=aiohttp.ClientTimeout(total=10)) as resp:
-                rates = parse_rates(await resp.text()) if resp.status == 200 else {}
-        except Exception as err:  # noqa: BLE001 - prices in another currency then wait for the next try
-            _LOGGER.debug("exchange rates not available: %s", err)
-            return
-        if rates:
-            set_rates(rates)
-            if self.on_rates:
-                self.on_rates()
+            rates: dict[str, float] = {}
+            try:
+                async with async_get_clientsession(self._hass).get(RATES_URL, timeout=aiohttp.ClientTimeout(total=10)) as resp:
+                    rates = parse_rates(await resp.text()) if resp.status == 200 else {}
+            except Exception as err:  # noqa: BLE001 - prices in another currency then wait for the next try
+                _LOGGER.debug("exchange rates not available: %s", err)
+            RATE_STATE["tried"] = time.time()
+            if rates:
+                set_rates(rates)
+                if self.on_rates:
+                    self.on_rates()
 
     def reset_cooldowns(self, retailer: str | None = None) -> None:
         if retailer is None:

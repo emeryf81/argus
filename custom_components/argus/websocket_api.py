@@ -145,7 +145,7 @@ def ws_overview(hass, connection, msg):
                                   vol.Optional("details", default={}): {vol.Optional(k): vol.All(str, vol.Length(max=200))
                                                                         for k in ("name", "brand", "mpn", "sku", "ean")},
                                   vol.Optional("shops", default=[]): vol.All([vol.All(str, vol.Length(max=60))], vol.Length(max=200)),
-                                  vol.Optional("pages"): {vol.All(str, vol.Length(max=60)): vol.All(str, vol.Length(max=4000))},
+                                  vol.Optional("pages", default={}): {vol.All(str, vol.Length(max=60)): vol.All(str, vol.Length(max=4000))},
                                   vol.Optional("name", default=""): vol.All(str, vol.Length(max=160)),
                                   vol.Optional("target_price"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.01, max=100000))),
                                   vol.Optional("alert_pct"): vol.Any(None, vol.In(ALERT_STEPS))})
@@ -161,7 +161,7 @@ async def ws_search(hass, connection, msg):
         if action == "follow":
             connection.send_result(msg["id"], await desk.follow(sid, msg["shops"], target_price=msg.get("target_price"),
                                                                 alert_pct=msg.get("alert_pct"), name=msg["name"].strip() or None,
-                                                                pages=msg.get("pages")))
+                                                                pages=msg["pages"]))
             return
         if action == "cancel":
             desk.cancel(sid)
@@ -864,22 +864,30 @@ class RelayView(HomeAssistantView):
             from .shops import ready
             return self.json({"ready": ready() and coord.relay_enabled})
         if request.query.get("mode") == "continuous":          # the userscript's continuous check
-            return self.json(await self._public(coord, coord.continuous_items(min(limit, 50))))
-        return self.json(await self._public(coord, coord.relay_items(limit)))
+            return self.json(await self._public(coord, coord.continuous_items(None), min(limit, 50)))
+        return self.json(await self._public(coord, coord.relay_items(None), limit))
 
     @staticmethod
-    async def _public(coord, work: dict[str, Any]) -> dict[str, Any]:
-        """A shop ARGUS found itself: your browser gets the same limits as the server, never an address on the local network."""
-        hosts = {urlparse(i["url"]).hostname: i for i in work["items"] if i["retailer"].startswith("a_")}
-
-        async def bad(host: str | None, url: str) -> str | None:
-            try:
-                await coord.fetcher._check_public(url)
-            except ValueError:
-                return host
-            return None
-        refused = set(await asyncio.gather(*(bad(h, i["url"]) for h, i in hosts.items()))) - {None}
-        return {**work, "items": [i for i in work["items"] if not (i["retailer"].startswith("a_") and urlparse(i["url"]).hostname in refused)]}
+    async def _public(coord, work: dict[str, Any], limit: int) -> dict[str, Any]:
+        """A shop ARGUS found itself: your browser gets the same limits as the server, never an address on the local
+        network. A refused page takes no place in the batch: the next one in the queue does."""
+        allowed: dict[str | None, bool] = {}
+        items: list[dict[str, Any]] = []
+        for i in work["items"]:
+            if len(items) >= limit:
+                break
+            if i["retailer"].startswith("a_"):
+                host = urlparse(i["url"]).hostname
+                if host not in allowed:
+                    try:
+                        await coord.fetcher._check_public(i["url"])
+                        allowed[host] = True
+                    except ValueError:
+                        allowed[host] = False
+                if not allowed[host]:
+                    continue
+            items.append(i)
+        return {**work, "items": items}
 
     async def post(self, request: web.Request) -> web.Response:
         coord = _coord(request.app[KEY_HASS])
@@ -898,6 +906,8 @@ class RelayView(HomeAssistantView):
             if not isinstance(item, dict):
                 continue
             try:
+                if item.get("price"):
+                    await coord.rates_for(item.get("currency"))
                 res = coord.relay_result(item)
                 if isinstance(res, dict):
                     out["follow"].append(res)

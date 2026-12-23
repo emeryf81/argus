@@ -38,6 +38,7 @@ class Parsed:
     brand: str | None = None
     category: str | None = None          # the shop's own category text (JSON-LD category / breadcrumb)
     foreign: tuple[float, str] | None = None      # the price as the shop shows it, when that is not in euros
+    list_currency: str | None = None     # ... of the list price, when that says so itself
     currency: str | None = None          # what the page itself says this very price is in (None: it doesn't say)
 
 
@@ -133,14 +134,14 @@ def _offer_prices(offers: Any) -> list[tuple[float, str | None]]:
     return prices
 
 
-def _list_prices(offers: Any) -> list[float]:
+def _list_prices(offers: Any) -> list[tuple[float, str | None]]:
     out = []
     for off in _walk(offers) if offers else []:
         spec = off.get("priceSpecification") if isinstance(off, dict) else None
         for sp in spec if isinstance(spec, list) else [spec] if isinstance(spec, dict) else []:
             if "ListPrice" in str(sp.get("priceType", "")) or "Strikethrough" in str(sp.get("priceType", "")):
                 if (p := parse_price(sp.get("price"))) is not None:
-                    out.append(p)
+                    out.append((p, _currency(sp.get("priceCurrency") or off.get("priceCurrency"))))
     return out
 
 
@@ -190,10 +191,13 @@ def _from_jsonld(page: str) -> Parsed | None:
         img = img[0] if isinstance(img, list) and img else img
         img = img.get("url") if isinstance(img, dict) else img
         if prices:
-            lp = _list_prices(node.get("offers"))
-            price, cur = min(prices, key=lambda x: x[0])
+            # compared in euros; an offer in a currency without a rate only counts when there is no other
+            euros = lambda x: to_eur(x[0], x[1] or "EUR")  # noqa: E731
+            price, cur = min([x for x in prices if euros(x)] or prices, key=lambda x: euros(x) or x[0])
+            was, was_cur = max((x for x in _list_prices(node.get("offers")) if x[1] == cur or euros(x)),
+                               key=lambda x: euros(x) or x[0], default=(None, None))
             return Parsed(price, _text(node.get("name")), img if isinstance(img, str) else None,
-                          list_price=max(lp) if lp and max(lp) > price else None, currency=cur,
+                          list_price=was, list_currency=was_cur, currency=cur,
                           gtins=_page_gtins(page, [node]), mpn=_text(node.get("mpn")), sku=_text(node.get("sku")),
                           brand=_text(node.get("brand")), category=_text(node.get("category")))
     return None
@@ -427,10 +431,13 @@ def parse_page(retailer: str, page: str) -> Parsed:
     shows euros, as Amazon can do for a visitor from abroad). Without an exchange rate there is no price."""
     result = _parse_page(retailer, page)
     cur = page_currency(retailer, page, result)
-    if cur == "EUR" or result.price is None:
+    if result.price is None:
         return result
-    result.foreign = (result.price, cur)
-    result.price, result.list_price = to_eur(result.price, cur), to_eur(result.list_price, cur)
+    if cur != "EUR":
+        result.foreign = (result.price, cur)
+    result.price, result.list_price = to_eur(result.price, cur), to_eur(result.list_price, result.list_currency or cur)
+    if result.price is None or (result.list_price or 0) <= result.price:     # no "was" price then
+        result.list_price = None
     return result
 
 

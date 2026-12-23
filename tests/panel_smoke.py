@@ -188,6 +188,7 @@ def main():
         page.locator("[data-tick=krefel]").focus()
         page.evaluate("() => window.__el.showFind()")
         expect("r.activeElement && r.activeElement.dataset.tick === 'krefel'", "a redraw keeps the keyboard focus")
+        page.evaluate("() => { const x = window.__el.state.find.view.shops.find((y) => y.id === 'krefel'); window.__url = x.url; x.url = 'https://krefel.example/other'; window.__el.showFind(); }")   # replaced after the tick
         page.locator("[data-falert='20']").click()
         expect("r.querySelector('[data-falert=\"20\"]').getAttribute('aria-pressed') === 'true' && r.querySelector('[data-falert=\"10\"]').getAttribute('aria-pressed') === 'false'", "alert state")
         page.locator("#f_target").fill("250")

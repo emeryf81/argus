@@ -36,7 +36,7 @@ _shops.apply_shop_options({})
 try:
     import pytest_homeassistant_custom_component  # noqa: F401
 except ImportError:  # logic-only run (tests/test_logic.py, tests/test_parsers.py)
-    collect_ignore = ["test_integration.py", "test_fetcher.py", "test_i18n.py"]
+    collect_ignore = ["test_integration.py", "test_fetcher.py", "test_i18n.py", "test_search.py"]
 else:
     pytest_plugins = ["pytest_homeassistant_custom_component"]
 

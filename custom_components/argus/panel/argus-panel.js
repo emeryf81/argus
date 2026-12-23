@@ -1036,7 +1036,7 @@ class ArgusPanel extends HTMLElement {
   showFind(full = false) {
     const f = this.state.find, v = f.view;
     if (v && v.source_url && !f.sourced && v.shops.length) {     // the shop of your own link is ticked from the start
-      const own = v.shops.find((x) => x.url === v.source_url); if (own) { f.ticked.add(own.id); f.sourced = true; }
+      const own = v.shops.find((x) => x.url === v.source_url); if (own) { this.tickShop(own); f.sourced = true; }
     }
     if (this.state.section !== "find") return;
     if (full) return this.renderContent();
@@ -1050,6 +1050,9 @@ class ArgusPanel extends HTMLElement {
     if (next) { next.focus({ preventScroll: true }); if (caret != null) next.setSelectionRange(caret, caret); }
     if (!bar.innerHTML !== !this.followBar()) { bar.innerHTML = this.followBar(); this.bindFollowBar(bar); } else this.syncFollow();
   }
+  /** A tick stands for what the shop showed at that moment: its page, or the price of a comparison service. */
+  offerKey(x) { return x.url || (x.via ? `#${x.via}` : ""); }
+  tickShop(x) { const f = this.state.find; f.ticked.add(x.id); f.seen[x.id] = this.offerKey(x); }
   syncFollow() { const b = this.shadowRoot.getElementById("f_follow"); if (b) { b.disabled = !this.state.find.ticked.size; b.innerHTML = this.followLabel(); } }
   bindFind() {
     const f = this.state.find, $ = (id) => this.shadowRoot.getElementById(id);
@@ -1069,14 +1072,14 @@ class ArgusPanel extends HTMLElement {
       if (pick) return this.busy(null, "", async () => { f.ticked = new Set(); f.name = null; f.view = await this.ask("pick", { session: f.view.id, item: pick.dataset.pick }); this.showFind(true); this.pollFind(); try { this.scrollIntoView({ block: "start" }); } catch (x) { /* ignore */ } });
       if (all) {
         const rows = f.view.shops.filter((x) => x.region === all.dataset.tickall && ["found", "maybe"].includes(x.state)), on = rows.every((x) => f.ticked.has(x.id));
-        rows.forEach((x) => (on ? f.ticked.delete(x.id) : f.ticked.add(x.id))); return this.showFind();
+        rows.forEach((x) => (on ? f.ticked.delete(x.id) : this.tickShop(x))); return this.showFind();
       }
       if (e.target.closest("#f_back")) return this.busy(null, "", async () => { f.view = await this.ask("back", { session: f.view.id }); f.ticked = new Set(); this.showFind(true); });
       if (e.target.closest("#f_again")) { Object.assign(f, { done: null, view: null, q: "" }); this.renderContent(); const i = this.shadowRoot.getElementById("f_q"); if (i) i.focus(); }
     });
     body.addEventListener("change", (e) => {
       const c = e.target.closest("[data-tick]"); if (!c) return;
-      c.checked ? f.ticked.add(c.dataset.tick) : f.ticked.delete(c.dataset.tick);
+      c.checked ? this.tickShop(f.view.shops.find((x) => x.id === c.dataset.tick)) : f.ticked.delete(c.dataset.tick);
       c.closest("label").classList.toggle("on", c.checked); this.syncFollow();
     });
     this.bindFindBody(body); this.bindFollowBar($("f_bar"));
@@ -1093,7 +1096,7 @@ class ArgusPanel extends HTMLElement {
     bar.querySelectorAll("[data-falert]").forEach((b) => b.addEventListener("click", () => { const p = +b.dataset.falert; f.alert = f.alert === p ? null : p; bar.querySelectorAll("[data-falert]").forEach((x) => { const on = +x.dataset.falert === f.alert; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); }));
     $("f_follow").addEventListener("click", () => {
       const d = { session: f.view.id, shops: [...f.ticked], alert_pct: f.alert,
-        pages: Object.fromEntries(f.view.shops.filter((x) => f.ticked.has(x.id)).map((x) => [x.id, x.url || ""])) };   // what you saw is what you confirm
+        pages: Object.fromEntries(f.view.shops.filter((x) => f.ticked.has(x.id)).map((x) => [x.id, f.seen[x.id] || (x.sure ? this.offerKey(x) : "")])) };   // ticked before its page was found: only a sure page is confirmed
       if (f.target.trim()) { d.target_price = +money(f.target.trim()); if (!(d.target_price > 0)) return this.toast(t("Invalid price"), "err"); }
       if (f.name && f.name.trim()) d.name = f.name.trim();
       this.busy($("f_follow"), t("Adding…"), async () => {
@@ -1295,7 +1298,7 @@ class ArgusPanel extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this.state = {
       section: "find", sub: { find: "search", prices: "all", overview: "cost", log: "all", manage: "menu" },
-      find: { q: "", view: null, ticked: new Set(), alert: null, target: "", name: null, details: null, html: "", done: null },
+      find: { q: "", view: null, ticked: new Set(), seen: {}, alert: null, target: "", name: null, details: null, html: "", done: null },
       f: { q: "", category: null, sort: "score" }, threshold: null, range: 90, addMode: "url",
       imp: { text: "", name: "", analysis: null, discover: true },
       links: { status: "suspect", edit: null },
@@ -2341,7 +2344,7 @@ class ArgusPanel extends HTMLElement {
     return `<div class="setwrap"><nav class="toc" aria-label="${t("Settings")}"></nav><div class="setmain"><div class="panel"><h3>${t("Language")}</h3><div class="form" style="max-width:520px"><label>${t("Language of the panel, notifications and userscript")}<select id="o_lang"><option value="auto" ${st.language === "auto" ? "selected" : ""}>${t("Automatic (Home Assistant language)")}</option>${Object.entries(langs).map(([k, l]) => `<option value="${k}" ${st.language === k ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
         <label>${t("Country")}<select id="o_country">${COUNTRY_CHOICES.map(([k, l]) => `<option value="${k}" ${(st.country || "be") === k ? "selected" : ""}>${t(l)}</option>`).join("")}</select>
           <span class="hint muted">${t("Shops and comparison sites use the addresses of this country (bol.com/be or /nl, kieskeurig.be or .nl, …); shops that only exist in the other country are left out.")}</span></label></div></div>
-      <div class="panel"><h3>${t("Google Shopping")}</h3><p>${t("Google only answers real browsers, so a search from Home Assistant is usually refused. SerpApi is a service that does that search for you. Make a free account at {link}, copy your key and paste it here. Only what you type on the search page is sent there: one search for the results and one for the shops of the item you pick.", { link: `<a href="https://serpapi.com/" target="_blank" rel="noopener noreferrer">serpapi.com ${I("ext")}</a>` })}</p>
+      <div class="panel"><h3>${t("Google Shopping")}</h3><p>${t("Google only answers real browsers, so a search from Home Assistant is usually refused. SerpApi is a service that does that search for you. Make a free account at {link}, copy your key and paste it here. Only what you type on the search page is sent there: one search for the results (two when you chose Belgium and the Netherlands together) and one for the shops of the item you pick.", { link: `<a href="https://serpapi.com/" target="_blank" rel="noopener noreferrer">serpapi.com ${I("ext")}</a>` })}</p>
         <div class="form" style="max-width:640px"><label>${t("Your SerpApi key")}<input id="o_serp" type="password" autocomplete="off" placeholder="${st.serpapi_set ? t("saved; type a new one to replace it") : t("optional")}"></label>${st.serpapi_set ? `<label class="chk" style="align-self:end"><input type="checkbox" id="o_serpx"> ${t("Remove the saved key")}</label>` : ""}</div></div>
       ${this.colorsPanel()}
       <div class="panel"><h3>${t("Notifications")}</h3><p class="muted" style="font-size:13px">${t("What counts as a deal is set under My items → Deal settings.")} <a data-goto="prices/dset" style="cursor:pointer">${I("tag")} ${t("Deal settings")} →</a></p>

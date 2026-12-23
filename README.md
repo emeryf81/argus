@@ -20,7 +20,8 @@ through [HACS](https://hacs.xyz/)) and runs entirely on your own installation.
 <p align="center"><img src="images/screen-list.png" alt="The watch list with prices per shop, maximum price and deal alert" width="98%"></p>
 
 1. **Search** for a name (`Sony WH-1000XM5`), a **barcode** (`4548736132580`) or paste the **link** of a product. ARGUS asks
-   Google Shopping, Tweakers, Kieskeurig and your shops, and shows what they found as pictures. **Pick the item.**
+   Google Shopping, Tweakers, Kieskeurig and your shops. For a name it shows what they found as pictures: **pick the item.**
+   A barcode or a link already says which item it is, so you go straight to the shops.
 2. **Tick the shops** you want to keep an eye on. They are grouped as Belgian shops, Dutch shops and Amazon (`.com.be`,
    `.nl`, `.de`, `.fr`, `.it`, `.es` and `.co.uk`; pounds are converted to euros at the daily rate of the European Central
    Bank, without shipping or import costs). Set a **maximum price** and/or a **deal alert** (“tell me when it is suddenly
@@ -44,8 +45,8 @@ through [HACS](https://hacs.xyz/)) and runs entirely on your own installation.
 Google [only answers browsers that run JavaScript](https://serpapi.com/blog/google-now-requires-javascript/), so a search
 from Home Assistant is usually refused. With a free key of [SerpApi](https://serpapi.com/pricing) (*More → Settings → Google
 Shopping*) Google Shopping does take part, including the offers that Shoparize, Channable and others place there. Only what you
-type on the search page is sent to SerpApi: one search for the results and one for the shops of the item you pick. Without a
-key everything else keeps working.
+type on the search page is sent to SerpApi: one search for the results (two when you
+chose Belgium and the Netherlands together) and one for the shops of the item you pick. Without a key everything else keeps working.
 
 ### Prices from comparison services: ⓢ ⓟ ⓒ …
 

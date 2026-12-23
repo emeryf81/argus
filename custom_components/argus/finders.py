@@ -155,10 +155,8 @@ def _ld_offers(page: str) -> list[dict[str, Any]]:
             kind = node.get("@type")
             kinds = kind if isinstance(kind, list) else [kind]
             if "Offer" in kinds and node.get("url"):
-                from .models import parse_price
-
                 seller = node.get("seller")
-                out.append({"url": str(node["url"]), "price": parse_price(node.get("price") or node.get("lowPrice")),
+                out.append({"url": str(node["url"]), "price": _ld_price(node),
                             "seller": seller.get("name") if isinstance(seller, dict) else seller})
             for v in node.values():
                 if isinstance(v, (list, dict)):
@@ -344,11 +342,29 @@ def _card_price(html: str) -> float | None:
     return parse_price(m.group(1)) if m else None
 
 
-def _ld_items(page: str) -> list[dict[str, Any]]:
+def _ld_price(offer: dict[str, Any], default: str = "EUR") -> float | None:
+    """The price of an offer in euros; none when it is in another currency without an exchange rate."""
+    from .currency import to_eur
+    from .models import parse_price
+    from .parsers import _currency
+
+    return to_eur(parse_price(offer.get("price") or offer.get("lowPrice")), _currency(offer.get("priceCurrency")) or default)
+
+
+def _join(base: str, href: str) -> str | None:
+    """The full address of a link; None when it isn't a web page (ftp:, a malformed address)."""
+    from urllib.parse import urljoin
+
+    try:
+        url = urljoin(base, href.strip())
+        return url.split("#")[0] if urlparse(url).scheme in ("http", "https") else None
+    except ValueError:
+        return None
+
+
+def _ld_items(page: str, currency: str = "EUR") -> list[dict[str, Any]]:
     """Products in the page's structured data: name, url, picture, price."""
     import json
-
-    from .models import parse_price
 
     out: list[dict[str, Any]] = []
 
@@ -366,7 +382,7 @@ def _ld_items(page: str) -> list[dict[str, Any]]:
                 img = img[0] if isinstance(img, list) and img else img
                 img = img.get("url") if isinstance(img, dict) else img
                 out.append({"title": node["name"], "url": node.get("url") or off.get("url"),
-                            "price": parse_price(off.get("price") or off.get("lowPrice")), "image": img if isinstance(img, str) else None})
+                            "price": _ld_price(off, currency), "image": img if isinstance(img, str) else None})
             for v in node.values():
                 if isinstance(v, (list, dict)):
                     walk(v)
@@ -384,9 +400,8 @@ def result_items(page: str, domain: str, query: str, market: bool = False) -> li
     items to pick from: [{"title", "url", "image", "price", "score"}], best match first. Only results whose title covers
     what you typed (every model number included) and that are no accessory; price and picture are the first ones in the
     result's own piece of the page and only serve as a hint: the price that counts is read from the shop's page later."""
-    from urllib.parse import urljoin
-
-    from .parsers import NAV_PATH_RE, TITLE_DOUBT, normalize_url
+    from .currency import currency_of
+    from .parsers import NAV_PATH_RE, TITLE_DOUBT, normalize_url, retailer_from_url
 
     base = f"https://www.{domain}/"
     found: dict[str, dict[str, Any]] = {}
@@ -411,11 +426,11 @@ def result_items(page: str, domain: str, query: str, market: bool = False) -> li
                 cur["title"], cur["score"] = title, score
             cur["image"], cur["price"] = cur["image"] or image, cur["price"] or price
 
-    for i in _ld_items(page):
-        url = urljoin(base, i["url"]) if isinstance(i["url"], str) else None
+    for i in _ld_items(page, currency_of(retailer_from_url(base) or "")):
+        url = _join(base, i["url"]) if isinstance(i["url"], str) else None
         if url and _host_ok(url, domain) and not is_search_url(url):
             img = i["image"] if (i["image"] or "").startswith("https://") else None
-            add(i["title"], url.split("#")[0], img, i["price"])
+            add(i["title"], url, img, i["price"])
     text = _flatten(page[:4_000_000])
     if market:
         marks = list(MARKET_RE.finditer(text))
@@ -431,7 +446,8 @@ def result_items(page: str, domain: str, query: str, market: bool = False) -> li
             href = (attrs.get("href") or "").strip()
             if not href or href.startswith(("#", "javascript:", "mailto:", "tel:")):
                 continue
-            url = urljoin(base, href).split("#")[0]
+            if not (url := _join(base, href)):
+                continue
             path = urlparse(url).path
             if not _host_ok(url, domain) or is_search_url(url) or ASSET_RE.search(path) or NAV_PATH_RE.search(path) or len(path.strip("/")) < 3:
                 continue

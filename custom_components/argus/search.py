@@ -258,7 +258,8 @@ class SearchDesk:
         for src in s.sources.values():            # you have what you were looking for: the rest is stopped
             if src["state"] == "busy":
                 src["state"] = "none"
-        s.product = {"id": s.id, "name": match_name(it["titles"]), "title": it["title"], "brand": None, "ean": None, "mpn": None,
+        # an id of its own: what comparison sites said about the item you picked before is not about this one
+        s.product = {"id": f"{s.id}-{secrets.token_hex(3)}", "name": match_name(it["titles"]), "title": it["title"], "brand": None, "ean": None, "mpn": None,
                      "image": it["image"], "category": guess_category(it["title"]) or DEFAULT_CATEGORY, "price": it["price"]}
         self._run(s, self._from_item(s, it))
         return s
@@ -614,8 +615,8 @@ class SearchDesk:
     # ---------------------------------------------------------------- step 3: follow
     async def follow(self, sid: str, ticked: list[str], *, target_price: float | None = None, alert_pct: int | None = None,
                      name: str | None = None, pages: dict[str, str] | None = None) -> dict[str, Any]:
-        """Watch the item at the shops you ticked. pages: the address you saw at each shop; a page that changed since is
-        not confirmed by your tick, but asked."""
+        """Watch the item at the shops you ticked. pages: what you ticked at each shop (its address, or #service
+        for a price of a comparison service); what changed since is not confirmed by your tick, but asked."""
         s, coord = self.get(sid), self.coord
         if not s.product:
             raise LocalizedError("First pick an item.")
@@ -648,7 +649,7 @@ class SearchDesk:
             row = rows[rid]
             if row["state"] not in ("found", "maybe") or (coord.store["offers"].get(pid, {}).get(rid) or {}).get("url"):
                 continue
-            changed = pages is not None and pages.get(rid, "") != (row["url"] or "")
+            changed = pages is not None and pages.get(rid, "") != (row["url"] or (f"#{row['via']}" if row["via"] else ""))
             key = url_key(rid, row["url"]) if row["url"] else f"#{rid}|{row['via']}"
             rejected = coord.store.setdefault("rejected", {}).get(pid) or []
             if key in rejected and not changed:
@@ -662,7 +663,8 @@ class SearchDesk:
         if finds:
             coord.answer_candidate(pid, finds, True, source="add", refresh=[r for r in finds if not rows[r]["price"]])
         known = [r for r in ticked if r in RETAILERS]
-        prod["shops"] = [r for r in RETAILERS if r in set(known) | old_shops]
+        # with the new shops that wait for your answer: without them the list could be empty, and that means every shop
+        prod["shops"] = [r for r in RETAILERS if r in set(known) | old_shops] + sorted((set(asked) | old_shops) - set(RETAILERS))
         prod["identified"] = prod["discovered"] = time.time()
         missing = [r for r in known if not (coord.store["offers"].get(pid, {}).get(r) or {}).get("url") and r not in finds]
         if set(missing) - set(asked):

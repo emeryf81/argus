@@ -147,12 +147,18 @@ def _both_countries(data: dict[str, Any]) -> dict[str, Any]:
             continue
         have = {_domain(x.get("domain")) for x in out[part] if isinstance(x, dict)}
         ids = {x.get("id") for x in out[part] if isinstance(x, dict)}
+        taken = ids | {x.get("id") for x in dutch[part] if isinstance(x, dict)}
         for item in dutch[part]:
             if not isinstance(item, dict) or _domain(item.get("domain")) in have:
                 continue
             rid = str(item.get("id") or "")
             if rid in ids:
-                rid = (rid[:-3] if rid.endswith("_be") else rid) + "_nl"
+                stem = rid.removesuffix("_be")
+                rid, n = f"{stem[:37]}_nl", 1             # at most 40 characters, and not the id of another entry
+                while rid in taken:
+                    n += 1
+                    rid = f"{stem[:34]}_nl{n}"
+                taken.add(rid)
                 item = {**item, "id": rid, "name": f"{item.get('name')} (NL)", **({"aliases": []} if part == "shops" else {})}
             if rid not in ids:
                 ids.add(rid)
@@ -169,13 +175,13 @@ def validate_settings(data: Any, country: str | None = None) -> dict[str, Any]:
     """A shop settings file, checked. With a country: cleaned and resolved for that country (what is used). Without:
     every country is checked and the file is kept as written (with its per-country values) for storing."""
     if country is not None:
-        return _validate_plain(localize(data, country))
+        return _validate_plain(localize(data, country), 2 if country == "benl" else 1)
     if not isinstance(data, dict) or data.get("format") != SETTINGS_FORMAT:
         raise LocalizedError("This is not a shop settings file for this integration.")
     usable = 0
     for c in COUNTRIES:
         try:
-            usable += len(_validate_plain(localize(data, c))["shops"])
+            usable += len(_validate_plain(localize(data, c), 2 if c == "benl" else 1)["shops"])
         except LocalizedError as err:
             if err.template != "The shop settings file contains no shops.":
                 raise
@@ -185,8 +191,8 @@ def validate_settings(data: Any, country: str | None = None) -> dict[str, Any]:
     return {k: data[k] for k in keep if k in data}
 
 
-def _validate_plain(data: Any) -> dict[str, Any]:
-    """A shop settings file for one country, checked and cleaned. Raises LocalizedError with what is wrong."""
+def _validate_plain(data: Any, countries: int = 1) -> dict[str, Any]:
+    """A shop settings file for one country (or two together: twice as many shops), checked and cleaned. Raises LocalizedError with what is wrong."""
     if not isinstance(data, dict) or data.get("format") != SETTINGS_FORMAT:
         raise LocalizedError("This is not a shop settings file for this integration.")
     if data.get("version") != SETTINGS_VERSION:
@@ -244,12 +250,12 @@ def _validate_plain(data: Any) -> dict[str, Any]:
         mark = str(raw.get("mark") or "").strip().lower()
         finders.append({"id": fid, "name": name, "kind": raw["kind"], "domain": domain, "search": search,
                         **({"mark": mark} if re.fullmatch(r"[a-z]", mark) else {}), **({"follow": True} if raw.get("follow") is True else {})})
-    if len(finders) > MAX_FINDERS:
-        raise LocalizedError("At most {n} finders in one settings file.", n=MAX_FINDERS)
+    if len(finders) > MAX_FINDERS * countries:
+        raise LocalizedError("At most {n} finders in one settings file.", n=MAX_FINDERS * countries)
     if not shops:
         raise LocalizedError("The shop settings file contains no shops.")
-    if len(shops) > MAX_SHOPS:
-        raise LocalizedError("At most {n} shops in one settings file.", n=MAX_SHOPS)
+    if len(shops) > MAX_SHOPS * countries:
+        raise LocalizedError("At most {n} shops in one settings file.", n=MAX_SHOPS * countries)
     return {"format": SETTINGS_FORMAT, "version": SETTINGS_VERSION, "shops": shops, **({"finders": finders} if finders else {})}
 
 

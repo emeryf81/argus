@@ -311,6 +311,7 @@ def _register_services(hass: HomeAssistant) -> None:
 
     async def report_price(call: ServiceCall) -> None:
         try:
+            await _coordinator(hass).rates_for(call.data.get("currency"))
             _coordinator(hass).report_price(call.data["price"], url=call.data.get("url"), product=call.data.get("product"),
                                             retailer=call.data.get("retailer"), title=call.data.get("title"), via=call.data.get("via"),
                                             gtins=call.data.get("gtins"), currency=call.data.get("currency"))

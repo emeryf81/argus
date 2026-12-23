@@ -31,7 +31,7 @@ from .const import (
     FULL_REFRESH_GAP, GENERIC_SHOPS, MANUAL_GAP, PRODUCT_LIMIT, RETAILERS, STORAGE_KEY, STORAGE_VERSION, TICKER_DEFAULT,
     TICKER_GOOD_SCORE, TICKER_RELOAD, WATCH_CYCLE_CHOICES, ALERT_STEPS, REDISCOVER_HOURS, FINDER_PRICE_MAX_AGE, FINDER_ROUND_HOURS,
 )
-from .currency import RATES, STATE as RATE_STATE, currency_of, set_rates, to_eur
+from .currency import RATES, RATES_RETRY, STATE as RATE_STATE, currency_of, set_rates, to_eur
 from .i18n import DEFAULT_LANGUAGE, LANGUAGES, LocalizedError, T, resolve, set_language
 from .models import (
     add_activity, add_event, basket_summary, clean_history, compute_status, gtin_key, is_suspicious_price, new_store,
@@ -983,7 +983,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def relay_enabled(self) -> bool:
         return bool(self.opt(self.entry, CONF_RELAY, True))
 
-    def relay_items(self, limit: int = 40) -> dict[str, Any]:
+    def relay_items(self, limit: int | None = 40) -> dict[str, Any]:
         """Shop pages the user's own browser should fetch (userscript relay): links that failed on the
         server or weren't fetched in the last 20 h, oldest first."""
         items: list[tuple[float, dict[str, Any]]] = []
@@ -1005,7 +1005,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     RELAY_SEARCH_DAYS = 7          # a product/shop searched by the browser without result: not again for a week
     RELAY_FAIL_HOURS = 6           # a link the server can't fetch: the browser checks it at most every 6 h
 
-    def continuous_items(self, limit: int = 20) -> dict[str, Any]:
+    def continuous_items(self, limit: int | None = 20) -> dict[str, Any]:
         """Work for the userscript's continuous check, most useful first:
         1. links that never had a price; 2. open errors: the browser fetches the page, a price solves the error;
         3. shops that have no link yet: products without any price, shops the server could not search (their search
@@ -1024,6 +1024,8 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 base = {"product": pid, "retailer": rid, "shop": RETAILERS[rid][0]}
                 if o and o.get("url"):
                     if o.get("manual_price") or o.get("link_status") == "rejected":
+                        continue
+                    if now < o.get("relay_wait", 0):
                         continue
                     last_try = o.get("relay_ts", 0)
                     if not o.get("history") and not o.get("last_ok"):
@@ -1105,7 +1107,10 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         rid = item.get("retailer") or (retailer_from_url(url) if url else None)
         pid = normalize_product_id(item["product"]) if item.get("product") else None
         if pid and rid and (o := self.store["offers"].get(pid, {}).get(rid)):
-            o["relay_ts"] = time.time()                      # the continuous check doesn't ask for it again at once
+            if price and to_eur(1, str(item.get("currency") or "EUR")) is None:
+                o["relay_wait"] = time.time() + RATES_RETRY   # fetched, but no exchange rate: asked again when there can be one
+            else:
+                o["relay_ts"] = time.time()                  # the continuous check doesn't ask for it again at once
         if price:
             self.report_price(float(price), url=url, product=pid, retailer=rid, title=item.get("title"), via="relay",
                               gtins=item.get("gtins"), currency=item.get("currency"))
@@ -1120,6 +1125,11 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         rl["ts"] = time.time()
         rl[status] = rl.get(status, 0) + 1
         return status
+
+    async def rates_for(self, currency: Any) -> None:
+        """A price in another currency comes in: make sure its exchange rate is there (looked up once a day)."""
+        if currency and currency != "EUR":
+            await self.fetcher.ensure_rates()
 
     def report_price(self, price: float, *, url: str | None = None, product: str | None = None,
                      retailer: str | None = None, title: str | None = None, via: str | None = None,
@@ -1712,7 +1722,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "added": time.time(), "checked": 0})
         if shops:
             p["shops"] = sorted(set(p.get("shops") or []) | {r for r in shops if r in RETAILERS} | ({rid} if rid else set()),
-                                key=list(RETAILERS).index)
+                                key=lambda r: (list(RETAILERS).index(r) if r in RETAILERS else len(RETAILERS), r))
         if alert_pct in ALERT_STEPS:
             p["alert_pct"] = alert_pct
         if image and str(image).startswith("https://") and not p.get("image"):
@@ -1921,6 +1931,9 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     rej.append(cand["key"])
                 self.log("info", "link", T("not the same item at {shop}: never asked again", shop=cand["shop"]),
                          product=pid, retailer=rid, url=cand.get("url"), source=source)
+                chosen = self.store["products"].get(pid, {}).get("shops") or []
+                if cand.get("new_shop") and rid in chosen and len(chosen) > 1:   # the last one stays: no shops at all means every shop
+                    chosen.remove(rid)
                 continue
             cur = (self.store["offers"].get(pid) or {}).get(rid) or {}
             if cur.get("url") and (cur.get("manual_url") or url_key(rid, cur["url"]) != cand["key"]):
