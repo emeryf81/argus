@@ -6,7 +6,7 @@ STORAGE_KEY = f"{DOMAIN}.data"
 STORAGE_VERSION = 1
 
 PANEL_URL = "argus"
-API_LEVEL = 1          # raise together with API_LEVEL in the panel when the panel needs new server commands
+API_LEVEL = 2          # raise together with API_LEVEL in the panel when the panel needs new server commands
 PANEL_ELEMENT = "argus-panel"
 STATIC_URL = f"/{DOMAIN}_static"
 

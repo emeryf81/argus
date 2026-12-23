@@ -24,6 +24,7 @@ from .const import (
 )
 from .coordinator import ArgusCoordinator
 from .csv_import import analyze_csv, importable_rows
+from .currency import CURRENCIES
 from .i18n import T
 from .models import normalize_product_id
 from .shops import apply_shop_options, profile_ids
@@ -67,6 +68,7 @@ SERVICE_SCHEMAS = {
         vol.Optional("url"): cv.string, vol.Optional("product"): cv.string,
         vol.Optional("retailer"): cv.string, vol.Optional("title"): vol.All(cv.string, vol.Length(max=400)),
         vol.Optional("via"): vol.In(["userscript", "relay"]), vol.Optional("gtins"): [cv.string],
+        vol.Optional("currency"): vol.In(list(CURRENCIES)),
     }),
     "send_digest": vol.Schema({}),
 }
@@ -309,9 +311,11 @@ def _register_services(hass: HomeAssistant) -> None:
 
     async def report_price(call: ServiceCall) -> None:
         try:
-            _coordinator(hass).report_price(call.data["price"], url=call.data.get("url"), product=call.data.get("product"),
-                                            retailer=call.data.get("retailer"), title=call.data.get("title"), via=call.data.get("via"),
-                                            gtins=call.data.get("gtins"))
+            coord = _coordinator(hass)
+            await coord.rates_for(call.data.get("currency"), call.data.get("product"), call.data.get("retailer"), call.data.get("url"))
+            coord.report_price(call.data["price"], url=call.data.get("url"), product=call.data.get("product"),
+                               retailer=call.data.get("retailer"), title=call.data.get("title"), via=call.data.get("via"),
+                               gtins=call.data.get("gtins"), currency=call.data.get("currency"))
         except ValueError as err:
             raise ServiceValidationError(str(err)) from err
 

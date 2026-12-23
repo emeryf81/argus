@@ -20,7 +20,7 @@
 //    ARGUS" adds the product you are looking at.
 // 2) Browser relay: while Home Assistant is open, this browser fetches the shop pages that fail on
 //    the server in the background, with your own connection, and sends the prices.
-// 3) Continuous check (switch on in the Tampermonkey menu or under Manage → Userscript): while a
+// 3) Continuous check (switch on in the Tampermonkey menu or under More → Userscript): while a
 //    Home Assistant tab is open, this browser keeps checking by itself: first links without any price,
 //    then searches for the product at shops that have no link yet, then shops the server can't fetch. Calm: every
 //    site at most twice a minute, a search at most once every 2 minutes, a site that blocks is left alone for 1 h.
@@ -78,7 +78,10 @@
     else if ((s.match(/\./g) || []).length > 1 || /\.\d{3}$/.test(s)) s = s.replace(/\./g, "");
     const v = parseFloat(s); return v > 0 ? v : null;
   };
+  /** EUR or GBP when a text (a price, a currency field) says so. */
+  const curOf = (t) => { const m = /€|£|\bEUR|\bGBP/i.exec(String(t == null ? "" : t)); return m ? ({ "€": "EUR", "£": "GBP" }[m[0]] || m[0].toUpperCase()) : null; };
   // ---------------------------------------------------------------- price extraction (live page or fetched HTML)
+  // every reader gives { price, currency }: the currency of that very price, null when the page doesn't say
   const titleOf = (doc) => (doc.querySelector("#productTitle, h1[data-test='title'], h1")?.textContent
     || doc.querySelector('meta[property="og:title"]')?.content || doc.title || "").replace(/\s+/g, " ").trim().slice(0, 300);
   function fromJsonLd(doc) {
@@ -90,7 +93,7 @@
           if (Array.isArray(n)) { stack.push(...n); continue; }
           if (!n || typeof n !== "object") continue;
           if ([].concat(n["@type"] || []).some((t) => t === "Product" || t === "Book") && n.offers) {
-            for (const o of [].concat(n.offers)) { const p = parse(o.price ?? o.lowPrice); if (p && !/OutOfStock|SoldOut/.test(o.availability || "")) return p; }
+            for (const o of [].concat(n.offers)) { const p = parse(o.price ?? o.lowPrice); if (p && !/OutOfStock|SoldOut/.test(o.availability || "")) return { price: p, currency: curOf(o.priceCurrency) }; }
           }
           stack.push(...Object.values(n));
         }
@@ -123,15 +126,21 @@
   function aPrice(el) {
     if (!el) return null;
     const off = el.querySelector(".a-offscreen");
-    const v = parse(off && off.textContent.trim());
-    if (v) return v;
+    const cur = curOf(el.textContent), v = parse(off && off.textContent.trim());
+    if (v) return { price: v, currency: cur };
     const whole = el.querySelector(".a-price-whole"), frac = el.querySelector(".a-price-fraction");
-    return whole ? parse(`${whole.textContent.replace(/[^\d]/g, "")},${frac ? frac.textContent.replace(/[^\d]/g, "") : "00"}`) : null;
+    const w = whole ? parse(`${whole.textContent.replace(/[^\d]/g, "")},${frac ? frac.textContent.replace(/[^\d]/g, "") : "00"}`) : null;
+    return w ? { price: w, currency: cur } : null;
   }
   function marketplacePrice(doc) {
     const hidden = doc.querySelector('input[name="items[0.base][customerVisiblePrice][amount]"], #twister-plus-price-data-price');
-    if (hidden && parse(hidden.value)) return parse(hidden.value);
-    for (const id of ["corePriceDisplay_desktop_feature_div", "corePrice_feature_div", "apex_desktop", "corePrice_desktop", "desktop_buybox", "buybox"]) {
+    const boxes = ["corePriceDisplay_desktop_feature_div", "corePrice_feature_div", "apex_desktop", "corePrice_desktop", "desktop_buybox", "buybox"];
+    if (hidden && parse(hidden.value)) {   // a bare amount: the code next to it, else the sign shown in the buy box
+      const code = doc.querySelector('input[name="items[0.base][customerVisiblePrice][currencyCode]"]');
+      const shown = boxes.map((id) => { const b = doc.getElementById(id), o = b && b.querySelector(".a-price:not(.a-text-price) .a-offscreen"); return o ? curOf(o.textContent) : null; }).find(Boolean);
+      return { price: parse(hidden.value), currency: curOf(code && code.value) || shown || null };
+    }
+    for (const id of boxes) {
       const box = doc.getElementById(id);
       if (!box) continue;
       const pay = aPrice(box.querySelector(".priceToPay, .apexPriceToPay, .reinventPricePriceToPayMargin"));
@@ -144,7 +153,7 @@
     }
     for (const id of ["priceblock_dealprice", "priceblock_ourprice", "priceblock_saleprice", "price_inside_buybox", "newBuyBoxPrice"]) {
       const el = doc.getElementById(id);
-      if (el && parse(el.textContent)) return parse(el.textContent);
+      if (el && parse(el.textContent)) return { price: parse(el.textContent), currency: curOf(el.textContent) };
     }
     return null;   // better no price than a wrong one
   }
@@ -159,22 +168,24 @@
     const reader = readerOf(host);
     if (reader === "marketplace") return marketplacePrice(doc);
     const m = doc.querySelector('meta[property="product:price:amount"], meta[itemprop="price"]');
-    return (m && parse(m.content)) ?? fromJsonLd(doc);
+    const cur = doc.querySelector('meta[property="product:price:currency"], meta[itemprop="priceCurrency"]');
+    return m && parse(m.content) ? { price: parse(m.content), currency: curOf(cur && cur.content) } : fromJsonLd(doc);
   }
   const BLOCKED = /captcha|robot check|bot protection|access denied|Type the characters you see|Voer de tekens in|px-captcha|_Incapsula_|cf-chl|Just a moment|Pardon Our Interruption|isImpervaSpaSupport/i;
 
   // ---------------------------------------------------------------- 1) the shop page you are looking at
   function report() {
     if (!HA() || !TOKEN()) { if (!GM_getValue("hinted", false)) { GM_setValue("hinted", true); note({{tj:ARGUS: set your token via the Tampermonkey menu → ARGUS settings}}, false); } return; }
-    const price = priceOf(document, location.hostname);
-    if (!price) return;
+    const seen = priceOf(document, location.hostname);
+    if (!seen) return;
+    const { price, currency } = seen;
     const key = "sent:" + location.pathname, last = GM_getValue(key, 0);
     if (Date.now() - last < 3600 * 1000) return;   // max once per hour per page
     GM_xmlhttpRequest({
       method: "POST", url: HA() + "/api/services/argus/report_price",
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + TOKEN() },
-      data: JSON.stringify({ url: location.href, price, title: titleOf(document), gtins: gtinsOf(document), via: "userscript" }),
-      onload: (r) => { if (r.status === 200) { GM_setValue(key, Date.now()); note({{tj:Price €{price} sent to Home Assistant}}.replace("{price}", price.toFixed(2)), true); } else if (r.status === 401) note({{tj:Home Assistant rejected the token (401)}}, false); },
+      data: JSON.stringify({ url: location.href, price, ...(currency ? { currency } : {}), title: titleOf(document), gtins: gtinsOf(document), via: "userscript" }),
+      onload: (r) => { if (r.status === 200) { GM_setValue(key, Date.now()); note({{tj:Price €{price} sent to Home Assistant}}.replace("€", currency === "GBP" ? "£" : "€").replace("{price}", price.toFixed(2)), true); } else if (r.status === 401) note({{tj:Home Assistant rejected the token (401)}}, false); },
     });
   }
 
@@ -226,8 +237,8 @@
           result.error = r.status ? (BLOCKED.test(html.slice(0, 20000)) ? "blocked (captcha / bot protection)" : "HTTP " + r.status) : "network error";
         } else {
           const doc = new DOMParser().parseFromString(html, "text/html");
-          const price = priceOf(doc, new URL(it.url).hostname);
-          if (price) { result.price = price; result.title = titleOf(doc); result.gtins = gtinsOf(doc); blocked[it.retailer] = 0; } else result.error = "price not found on the page";
+          const seen = priceOf(doc, new URL(it.url).hostname);
+          if (seen) { Object.assign(result, seen); result.title = titleOf(doc); result.gtins = gtinsOf(doc); blocked[it.retailer] = 0; } else result.error = "price not found on the page";
         }
         const post = await req({ method: "POST", url: HA() + "/api/argus/relay", headers: auth, data: JSON.stringify({ results: [result] }) });
         let res = {}; try { res = JSON.parse(post.responseText || "{}"); } catch (e) { /* ignore */ }
@@ -276,8 +287,8 @@
     const result = { product: it.product, retailer: it.retailer, url: it.url };
     if (r.status >= 400 || !r.status || bot) result.error = r.status ? (bot ? "blocked (captcha / bot protection)" : "HTTP " + r.status) : "network error";
     else {
-      const doc = new DOMParser().parseFromString(html, "text/html"), price = priceOf(doc, new URL(it.url).hostname);
-      if (price) { result.price = price; result.title = titleOf(doc); result.gtins = gtinsOf(doc); } else result.error = "price not found on the page";
+      const doc = new DOMParser().parseFromString(html, "text/html"), seen = priceOf(doc, new URL(it.url).hostname);
+      if (seen) { Object.assign(result, seen); result.title = titleOf(doc); result.gtins = gtinsOf(doc); } else result.error = "price not found on the page";
     }
     return { blocked, result };
   }

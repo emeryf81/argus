@@ -1,4 +1,4 @@
-"""Parser lab (Manage → Parser lab): fetch a shop page for a product (or paste its HTML), see what the parser
+"""Parser lab (More → Parser lab): fetch a shop page for a product (or paste its HTML), see what the parser
 reads, and get a plain explanation of why there is no price, or a price that looks wrong, or why the page is
 (not) judged to be the same product.
 Admin only; a fetch goes through the same pacing and pauses as a normal check."""
@@ -103,12 +103,13 @@ def analyze(rid: str, page: str, parsed: Any, product: dict[str, Any] | None, *,
     nodes = _product_nodes(page)
     ld_prices = []
     for n in nodes:
+        from .currency import CURRENCIES, currency_of
         from .parsers import _offer_prices
 
-        ld_prices += _offer_prices(n.get("offers"))
+        ld_prices += [f"{CURRENCIES[cur or currency_of(rid)]}{p:.2f}" for p, cur in _offer_prices(n.get("offers"))]
     if nodes:
         add("info", T("Product data (JSON-LD): {n} product(s){prices}.", n=len(nodes),
-                      prices=T(", price {prices}", prices=", ".join(f"€{p:.2f}" for p in ld_prices[:4])) if ld_prices else T(", without a price")))
+                      prices=T(", price {prices}", prices=", ".join(ld_prices[:4])) if ld_prices else T(", without a price")))
     else:
         add("info", T("No product data (JSON-LD) on the page."))
     if (mp := _meta(page, "product:price:amount", "og:price:amount")):

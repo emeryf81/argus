@@ -17,6 +17,7 @@ from typing import Any
 from urllib.parse import parse_qsl, urlencode, urlparse, urlsplit, urlunsplit
 
 from .const import CATEGORIES, GENERIC_SHOPS
+from .currency import currency_of, to_eur
 from .i18n import T
 from .models import gtin_check, gtin_key, is_isbn, normalize_gtin, parse_price
 from .shops import PROFILE, all_domains, reader_of, site_root
@@ -36,6 +37,9 @@ class Parsed:
     sku: str | None = None
     brand: str | None = None
     category: str | None = None          # the shop's own category text (JSON-LD category / breadcrumb)
+    foreign: tuple[float, str] | None = None      # the price as the shop shows it, when that is not in euros
+    list_currency: str | None = None     # ... of the list price, when that says so itself
+    currency: str | None = None          # what the page itself says this very price is in (None: it doesn't say)
 
 
 # Why a shop page has no price. The structured availability (JSON-LD / schema.org) counts first; the words
@@ -104,7 +108,14 @@ def _product_nodes(page: str) -> list[dict]:
     return [n for b in _jsonld_blocks(page) for n in _walk(b) if "Product" in _types(n) or "Book" in _types(n)]
 
 
-def _offer_prices(offers: Any) -> list[float]:
+def _currency(text: Any) -> str | None:
+    """EUR or GBP, when a price (or a currency field) says so."""
+    m = re.search(r"€|£|\bEUR|\bGBP", htmllib.unescape(str(text or "")), re.I)
+    return {"€": "EUR", "£": "GBP"}.get(m.group(0), m.group(0).upper()) if m else None
+
+
+def _offer_prices(offers: Any) -> list[tuple[float, str | None]]:
+    """(price, its currency) of every offer that can be bought."""
     prices = []
     for off in _walk(offers) if offers else []:
         if not isinstance(off, dict):
@@ -114,23 +125,23 @@ def _offer_prices(offers: Any) -> list[float]:
             continue
         for key in ("price", "lowPrice"):
             if (p := parse_price(off.get(key))) is not None:
-                prices.append(p)
+                prices.append((p, _currency(off.get("priceCurrency"))))
         spec = off.get("priceSpecification")
         for sp in spec if isinstance(spec, list) else [spec] if isinstance(spec, dict) else []:
             if "ListPrice" not in str(sp.get("priceType", "")) and "Strikethrough" not in str(sp.get("priceType", "")):
                 if (p := parse_price(sp.get("price"))) is not None:
-                    prices.append(p)
+                    prices.append((p, _currency(sp.get("priceCurrency") or off.get("priceCurrency"))))
     return prices
 
 
-def _list_prices(offers: Any) -> list[float]:
+def _list_prices(offers: Any) -> list[tuple[float, str | None]]:
     out = []
     for off in _walk(offers) if offers else []:
         spec = off.get("priceSpecification") if isinstance(off, dict) else None
         for sp in spec if isinstance(spec, list) else [spec] if isinstance(spec, dict) else []:
             if "ListPrice" in str(sp.get("priceType", "")) or "Strikethrough" in str(sp.get("priceType", "")):
                 if (p := parse_price(sp.get("price"))) is not None:
-                    out.append(p)
+                    out.append((p, _currency(sp.get("priceCurrency") or off.get("priceCurrency"))))
     return out
 
 
@@ -180,9 +191,13 @@ def _from_jsonld(page: str) -> Parsed | None:
         img = img[0] if isinstance(img, list) and img else img
         img = img.get("url") if isinstance(img, dict) else img
         if prices:
-            lp = _list_prices(node.get("offers"))
-            return Parsed(min(prices), _text(node.get("name")), img if isinstance(img, str) else None,
-                          list_price=max(lp) if lp and max(lp) > min(prices) else None,
+            # compared in euros; an offer in a currency without a rate only counts when there is no other
+            euros = lambda x: to_eur(x[0], x[1] or "EUR")  # noqa: E731
+            price, cur = min([x for x in prices if euros(x)] or prices, key=lambda x: euros(x) or x[0])
+            was, was_cur = max((x for x in _list_prices(node.get("offers")) if x[1] == cur or euros(x)),
+                               key=lambda x: euros(x) or x[0], default=(None, None))
+            return Parsed(price, _text(node.get("name")), img if isinstance(img, str) else None,
+                          list_price=was, list_currency=was_cur, currency=cur,
                           gtins=_page_gtins(page, [node]), mpn=_text(node.get("mpn")), sku=_text(node.get("sku")),
                           brand=_text(node.get("brand")), category=_text(node.get("category")))
     return None
@@ -283,7 +298,11 @@ def parse_generic(page: str) -> Parsed:
     if (p := _from_jsonld(page)) is not None:
         return p
     price = parse_price(_meta(page, "product:price:amount", "og:price:amount", "price"))
-    return Parsed(price, _meta(page, "og:title") or _title(page), _meta(page, "og:image"))
+    return Parsed(price, _meta(page, "og:title") or _title(page), _meta(page, "og:image"), currency=_meta_currency(page))
+
+
+def _meta_currency(page: str) -> str | None:
+    return _currency(_meta(page, "product:price:currency", "og:price:currency", "priceCurrency"))
 
 
 def parse_marketplace(page: str) -> Parsed:
@@ -297,9 +316,9 @@ def parse_marketplace(page: str) -> Parsed:
     m = re.search(r'"hiRes"\s*:\s*"(https:[^"]+)"', page) or re.search(r'id="landingImage"[^>]+src="([^"]+)"', page)
     if m:
         image = m.group(1)
-    price = buybox_price(page)
+    price, cur = buybox(page)
     if price is not None:
-        return Parsed(price, title, image)
+        return Parsed(price, title, image, currency=cur)
     unavailable = bool(re.search(r'id="outOfStock"|Momenteel niet verkrijgbaar|Derzeit nicht verfügbar|Currently unavailable', page))
     return Parsed(None, title, image, unavailable=unavailable)
 
@@ -308,7 +327,7 @@ BUYBOX_IDS = ("corePriceDisplay_desktop_feature_div", "corePrice_feature_div", "
               "corePrice_desktop", "buybox", "desktop_buybox", "newAccordionRow")
 
 
-def _offscreen_prices(block: str) -> list[float]:
+def _offscreen_prices(block: str) -> list[tuple[float, str | None]]:
     """Prices inside a block, skipping struck-through list prices (a-text-price / data-a-strike)."""
     out = []
     for cls, inner in re.findall(r'<span class="(a-price[^"]*)"[^>]*>(.*?)</span>\s*</span>', block, re.S):
@@ -316,20 +335,32 @@ def _offscreen_prices(block: str) -> list[float]:
             continue
         m = re.search(r'class="a-offscreen"[^>]*>([^<]+)', inner)
         if m and (p := parse_price(m.group(1))):
-            out.append(p)
+            out.append((p, _currency(m.group(1))))
     return out
 
 
-def buybox_price(page: str) -> float | None:
-    """The price in the buy box, never just the first price on the page (that can be an
+def _shown_currency(page: str) -> str | None:
+    """The currency of the prices shown in the buy box."""
+    for bid in BUYBOX_IDS:
+        if (i := page.find(f'id="{bid}"')) >= 0:
+            for _p, cur in _offscreen_prices(page[i:i + 8000]):
+                if cur:
+                    return cur
+    return None
+
+
+def buybox(page: str) -> tuple[float | None, str | None]:
+    """(price, its currency) in the buy box, never just the first price on the page (that can be an
     accessory, a unit price, a coupon or a struck-through list price)."""
     for pat in (r'name="items\[0\.base\]\[customerVisiblePrice\]\[amount\]"\s+value="([\d.]+)"',
                 r'id="twister-plus-price-data-price"\s+value="([\d.]+)"',
                 r'"priceToPay"\s*:\s*\{[^{}]*?"(?:amount|price)"\s*:\s*"?([\d.]+)',
                 r'"desktop_buybox_group_1"\s*:\s*\[\s*\{[^\]]*?"priceAmount"\s*:\s*([\d.]+)'):
         m = re.search(pat, page)
-        if m and (p := parse_price(float(m.group(1)))):
-            return p
+        if m and (p := parse_price(float(m.group(1)))):        # a bare amount: its own currency field, the code next to it, else what is shown
+            own = re.search(r'name="items\[0\.base\]\[customerVisiblePrice\]\[currencyCode\]"\s+value="([^"]{1,8})"', page) if "customerVisiblePrice" in m.group(0) else None
+            code = own or re.search(r'(?:currencyCode|currencySymbol|currency)[\]"]*\s*(?::|value=)\s*"([^"]{1,8})"', page[m.start(): m.end() + 300])
+            return p, _currency(code.group(1)) if code and _currency(code.group(1)) else _shown_currency(page)
     for bid in BUYBOX_IDS:
         i = page.find(f'id="{bid}"')
         if i < 0:
@@ -337,15 +368,46 @@ def buybox_price(page: str) -> float | None:
         block = page[i:i + 8000]
         m = re.search(r'class="a-price[^"]*priceToPay[^"]*"[^>]*>.*?class="a-offscreen"[^>]*>([^<]+)<', block, re.S)
         if m and (p := parse_price(m.group(1))):
-            return p
+            return p, _currency(m.group(1))
         if prices := _offscreen_prices(block):
-            return prices[0]
+            return prices[0]            # (price, currency)
     for pid in ("priceblock_dealprice", "priceblock_ourprice", "priceblock_saleprice", "price_inside_buybox",
                 "newBuyBoxPrice", "kindle-price"):
         m = re.search(rf'id="{pid}"[^>]*>\s*([^<]+)<', page)
         if m and (p := parse_price(m.group(1))):
-            return p
+            return p, _currency(m.group(1))
+    return None, None
+
+
+def _json_currency(page: str, pos: int) -> str | None:
+    """The currency in the JSON object around this position, else in the objects around that one; never one of another
+    product next to it."""
+    start = end = pos
+    for _ in range(3):
+        depth, lo = 0, max(0, start - 20000)
+        while (start := start - 1) >= lo and not (page[start] == "{" and depth == 0):
+            depth += {"}": 1, "{": -1}.get(page[start], 0)
+        depth, hi = 0, min(len(page), end + 20000)
+        while end < hi and not (page[end] == "}" and depth == 0):
+            depth += {"{": 1, "}": -1}.get(page[end], 0)
+            end += 1
+        if start < lo or end >= hi:
+            return None
+        body = page[start + 1: end]
+        while (flat := re.sub(r"\{[^{}]*\}", "", body)) != body:         # what belongs to an object inside it doesn't count
+            body = flat
+        if (m := re.search(r'"(?:priceCurrency|currency|currencyCode)"\s*:\s*"(\w{3})"', body)):
+            return _currency(m.group(1))
+        end += 1
     return None
+
+
+def _near_currency(page: str, pos: int) -> str | None:
+    """The itemprop="priceCurrency" closest to a price in the HTML."""
+    lo = max(0, pos - 300)
+    near = [(abs(lo + m.start() - pos), m.group(1) or m.group(2)) for m in re.finditer(
+        r'itemprop="priceCurrency"[^>]*content="(\w{3})"|content="(\w{3})"[^>]*itemprop="priceCurrency"', page[lo: pos + 300])]
+    return _currency(min(near)[1]) if near else None
 
 
 def parse_retail(page: str) -> Parsed:
@@ -360,9 +422,11 @@ def parse_retail(page: str) -> Parsed:
     ):
         m = re.search(pattern, page)
         if m and (price := parse_price(m.group(1))):
-            return Parsed(price, _meta(page, "og:title") or _title(page), _meta(page, "og:image"))
+            cur = _near_currency(page, m.start(1)) if pattern.startswith("itemprop") else _json_currency(page, m.start(1))
+            return Parsed(price, _meta(page, "og:title") or _title(page), _meta(page, "og:image"),
+                          currency=cur or _meta_currency(page))
     return Parsed(parse_price(_meta(page, "product:price:amount", "og:price:amount")),
-                  _meta(page, "og:title") or _title(page), _meta(page, "og:image"))
+                  _meta(page, "og:title") or _title(page), _meta(page, "og:image"), currency=_meta_currency(page))
 
 
 def _brand(domain: str) -> str:
@@ -384,7 +448,33 @@ def is_marketplace(retailer: str) -> bool:
     return any(_brand(dom) == _brand(s["domain"]) for s in PROFILE.values() if s["reader"] == "marketplace")
 
 
+def page_currency(retailer: str, page: str, parsed: Parsed) -> str:
+    """What the price of a page is in: what that price itself says; else the currency of the shop. Of a shop ARGUS found
+    itself, or one you added, nobody said the currency: pounds when its page mentions nothing else, so without a single euro on it."""
+    if parsed.currency:
+        return parsed.currency
+    if retailer.startswith(("a_", "c_")) and set(re.findall(r'"priceCurrency"\s*:\s*"([A-Za-z]{3})"', page)) == {"GBP"} \
+            and not re.search(r"€|&euro;|&#8364;|&#x20ac;|\\u20ac|\bEUR\b", page, re.I):
+        return "GBP"
+    return currency_of(retailer)
+
+
 def parse_page(retailer: str, page: str) -> Parsed:
+    """What a shop page says, with its price in euros: a shop that sells in pounds is converted (unless the page itself
+    shows euros, as Amazon can do for a visitor from abroad). Without an exchange rate there is no price."""
+    result = _parse_page(retailer, page)
+    cur = page_currency(retailer, page, result)
+    if result.price is None:
+        return result
+    if cur != "EUR":
+        result.foreign = (result.price, cur)
+    result.price, result.list_price = to_eur(result.price, cur), to_eur(result.list_price, result.list_currency or cur)
+    if result.price is None or (result.list_price or 0) <= result.price:     # no "was" price then
+        result.list_price = None
+    return result
+
+
+def _parse_page(retailer: str, page: str) -> Parsed:
     """What a shop page says: price, title, image, and the identity of its product (barcodes, model number, brand)."""
     if bot_wall(page):                             # the shop doesn't want automated visits: blocked, never "no price"
         return Parsed(None, blocked=True)
@@ -479,7 +569,7 @@ ACCESSORY_RE = re.compile(
 # Dutch and German glue words together: "Beschermhoes", "Displayfolie", "Autolader": an accessory word at the end of a longer word
 COMPOUND_ACCESSORY_RE = re.compile(r"\b\w{3,}(?:hoes|hoesje|hoesjes|tasje|folie|houder|beugel|lader|oplader|kabel|snoer|sleeve|etui|halterung|schutzh[uü]lle)\b", re.I)
 
-# your own words (Manage → Settings → Product filter): extra words that are never the product, and exceptions
+# your own words (More → Settings → Product filter): extra words that are never the product, and exceptions
 _USER_BLOCK: re.Pattern | None = None
 _USER_ALLOW: re.Pattern | None = None
 

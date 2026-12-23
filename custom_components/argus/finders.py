@@ -155,10 +155,8 @@ def _ld_offers(page: str) -> list[dict[str, Any]]:
             kind = node.get("@type")
             kinds = kind if isinstance(kind, list) else [kind]
             if "Offer" in kinds and node.get("url"):
-                from .models import parse_price
-
                 seller = node.get("seller")
-                out.append({"url": str(node["url"]), "price": parse_price(node.get("price") or node.get("lowPrice")),
+                out.append({"url": str(node["url"]), "price": _ld_price(node),
                             "seller": seller.get("name") if isinstance(seller, dict) else seller})
             for v in node.values():
                 if isinstance(v, (list, dict)):
@@ -305,3 +303,171 @@ def extract(page: str, domains: dict[str, str], product: dict[str, Any] | None =
             skip: set[str] | frozenset[str] = frozenset(), url_key: Any = None) -> dict[str, list[dict[str, Any]]]:
     """Links to your shops in a finder's result page: {shop id: [{"url", "title", "score", "price", "css"}]}, best first."""
     return offers(page, domains, product, skip, url_key)[0]
+
+
+# ------------------------------------------------------------------ search results as items you can pick
+LINK_TAG_RE = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.I | re.S)
+ATTR_RE = re.compile(r"""\b(href|title|aria-label)\s*=\s*(["'])(.*?)\2""", re.I | re.S)
+IMG_RE = re.compile(r"<img\b[^>]*>", re.I | re.S)
+IMG_SRC_RE = re.compile(r"""\b(?:data-src|data-original|data-lazy-src|src)\s*=\s*(["'])(.*?)\1""", re.I | re.S)
+SRCSET_RE = re.compile(r"""\b(?:data-)?srcset\s*=\s*(["'])\s*([^\s"',]+)""", re.I | re.S)
+DASH_PRICE_RE = re.compile(r"(?<![\d.,])(\d{1,3}(?:\.\d{3})*|\d{1,5})(?:,-|,–|,—|\.-|\.–)")
+MARKET_RE = re.compile(r'data-asin="(B[0-9A-Z]{9}|\d{9}[\dX])"')
+CARD_SPAN = 6000          # characters of HTML after a result's title that can hold its picture and price
+ITEM_LIMIT = 12
+
+
+def _picture(html: str, base: str) -> str | None:
+    """The address of the first real picture (no placeholder) in a piece of HTML."""
+    from urllib.parse import urljoin
+
+    for tag in IMG_RE.findall(html):
+        for m in [*IMG_SRC_RE.finditer(tag), *SRCSET_RE.finditer(tag)]:
+            src = htmllib.unescape(m.group(2)).strip()
+            if not src or src.startswith("data:") or re.search(r"(?:placeholder|spinner|pixel|sprite|blank|/logo|icon)", src, re.I):
+                continue
+            url = urljoin(base, src)
+            if url.startswith("https://") and len(url) <= 1000:
+                return url
+    return None
+
+
+def _card_price(html: str) -> float | None:
+    text = _text(html)
+    if (p := _first_price(text)):
+        return p
+    from .models import parse_price
+
+    m = DASH_PRICE_RE.search(text)
+    return parse_price(m.group(1)) if m else None
+
+
+def _ld_price(offer: dict[str, Any], default: str = "EUR") -> float | None:
+    """The price of an offer in euros; none when it is in another currency without an exchange rate."""
+    from .currency import to_eur
+    from .models import parse_price
+    from .parsers import _currency
+
+    return to_eur(parse_price(offer.get("price") or offer.get("lowPrice")), _currency(offer.get("priceCurrency")) or default)
+
+
+def _join(base: str, href: str) -> str | None:
+    """The full address of a link; None when it isn't a web page (ftp:, a malformed address)."""
+    from urllib.parse import urljoin
+
+    try:
+        url = urljoin(base, href.strip())
+        return url.split("#")[0] if urlparse(url).scheme in ("http", "https") else None
+    except ValueError:
+        return None
+
+
+def _ld_items(page: str, currency: str = "EUR") -> list[dict[str, Any]]:
+    """Products in the page's structured data: name, url, picture, price."""
+    import json
+
+    out: list[dict[str, Any]] = []
+
+    def walk(node: Any) -> None:
+        if isinstance(node, list):
+            for x in node:
+                walk(x)
+        elif isinstance(node, dict):
+            kind = node.get("@type")
+            if "Product" in (kind if isinstance(kind, list) else [kind]) and isinstance(node.get("name"), str):
+                off = node.get("offers")
+                off = off[0] if isinstance(off, list) and off else off
+                off = off if isinstance(off, dict) else {}
+                img = node.get("image")
+                img = img[0] if isinstance(img, list) and img else img
+                img = img.get("url") if isinstance(img, dict) else img
+                out.append({"title": node["name"], "url": node.get("url") or off.get("url"),
+                            "price": _ld_price(off, currency), "image": img if isinstance(img, str) else None})
+            for v in node.values():
+                if isinstance(v, (list, dict)):
+                    walk(v)
+
+    for m in LDJSON_RE.finditer(page):
+        try:
+            walk(json.loads(m.group(1)))
+        except ValueError:
+            continue
+    return out
+
+
+def result_items(page: str, domain: str, query: str, market: bool = False) -> list[dict[str, Any]]:
+    """The products in a search result page of a shop or comparison site (or in a page full of sponsored offers), as
+    items to pick from: [{"title", "url", "image", "price", "score"}], best match first. Only results whose title covers
+    what you typed (every model number included) and that are no accessory; price and picture are the first ones in the
+    result's own piece of the page and only serve as a hint: the price that counts is read from the shop's page later."""
+    from .currency import currency_of
+    from .parsers import NAV_PATH_RE, TITLE_DOUBT, normalize_url, retailer_from_url
+
+    base = f"https://www.{domain}/"
+    found: dict[str, dict[str, Any]] = {}
+
+    def add(title: str, url: str | None, image: str | None, price: float | None) -> None:
+        title = " ".join(htmllib.unescape(title or "").split())[:200]
+        if len(title) < 4 or accessory_word(title, query):
+            return
+        score, missing = title_score(query, None, title)
+        if score < TITLE_DOUBT or missing:
+            return
+        if url:                                         # /item?id=1 is not /item?id=2, nor is ?id=a ?id=A
+            path, _, query_part = normalize_url(url).partition("?")
+            key = f"{path.rstrip('/').lower()}?{query_part}"
+        else:
+            key = title.lower()
+        cur = found.get(key)
+        if cur is None:
+            found[key] = {"title": title, "url": url, "image": image, "price": price, "score": score, "pos": len(found)}
+        else:
+            if score > cur["score"]:
+                cur["title"], cur["score"] = title, score
+            cur["image"], cur["price"] = cur["image"] or image, cur["price"] or price
+
+    for i in _ld_items(page, currency_of(retailer_from_url(base) or "")):
+        url = _join(base, i["url"]) if isinstance(i["url"], str) else None
+        if url and _host_ok(url, domain) and not is_search_url(url):
+            img = i["image"] if (i["image"] or "").startswith("https://") else None
+            add(i["title"], url, img, i["price"])
+    text = _flatten(page[:4_000_000])
+    if market:
+        marks = list(MARKET_RE.finditer(text))
+        for n, m in enumerate(marks):
+            chunk = text[m.end(): min(marks[n + 1].start() if n + 1 < len(marks) else len(text), m.end() + 60_000)]
+            h = re.search(r"<h2[^>]*>(.*?)</h2>", chunk, re.S | re.I)
+            if h:
+                add(_text(h.group(1)), f"https://www.{domain}/dp/{m.group(1)}", _picture(chunk, base), _card_price(chunk))
+    else:
+        links: list[tuple[int, int, str, str, str]] = []          # start, end, address, title, inner html
+        for m in LINK_TAG_RE.finditer(text):
+            attrs = {a.group(1).lower(): a.group(3) for a in ATTR_RE.finditer(m.group(1))}
+            href = (attrs.get("href") or "").strip()
+            if not href or href.startswith(("#", "javascript:", "mailto:", "tel:")):
+                continue
+            if not (url := _join(base, href)):
+                continue
+            path = urlparse(url).path
+            if not _host_ok(url, domain) or is_search_url(url) or ASSET_RE.search(path) or NAV_PATH_RE.search(path) or len(path.strip("/")) < 3:
+                continue
+            links.append((m.start(), m.end(), url, f"{_text(m.group(2))} {attrs.get('title') or attrs.get('aria-label') or ''}".strip(), m.group(2)))
+        for n, (start, end, url, label, inner) in enumerate(links):
+            stop = next((x[0] for x in links[n + 1:] if x[2] != url and len(x[3].split()) >= 3), len(text))
+            before = next((x[1] for x in reversed(links[:n]) if x[2] != url), 0)
+            tail = text[end: min(stop, end + CARD_SPAN)]
+            add(_short(label), url, _picture(inner, base) or _picture(tail, base) or _picture(text[max(before, start - 1500): start], base),
+                _card_price(inner) or _card_price(tail))
+    return sorted(found.values(), key=lambda x: (-round(x["score"], 1), x["pos"]))[:ITEM_LIMIT]
+
+
+def _short(label: str) -> str:
+    """A link's text without the price and what follows it, and without a title that is in there twice."""
+    label = " ".join(label.split())
+    m = PRICE_RE.search(label)
+    if m and m.start() > 12:
+        label = label[: m.start()].strip(" -–|·:")
+    half = len(label) // 2
+    if len(label) > 16 and label[:half].strip().lower() == label[half:].strip().lower():
+        label = label[:half].strip()
+    return label

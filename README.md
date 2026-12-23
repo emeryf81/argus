@@ -16,18 +16,19 @@ through [HACS](https://hacs.xyz/)) and runs entirely on your own installation.
 
 ## How it works
 
-1. **Give a link to the product** (bol.com, Amazon, Fnac…) — or a **name**
-   (`Sony WH-1000XM5`) or a **barcode** (`4548736132580`). ARGUS looks it up first: from a name it finds the barcode
-   (trusted when two pages agree), from a barcode the name, brand and picture. From then on everything is searched by
-   barcode, which is the same at every shop. The shop of your link is watched from the start.
-   **If the page can't be read** (blocked, built with JavaScript, no barcode), ARGUS asks you for the details — barcode
-   (EAN), name, brand, type/model number, the shop's product number — or for the **page source**: open the page on a
-   computer, press `Ctrl+U` (Mac `⌥⌘U`), then `Ctrl+A`, `Ctrl+C` and paste it in ARGUS; or save it with `Ctrl+S` →
-   *Webpage, HTML only* and choose that file. The source stays on your Home Assistant; only the product details are read.
-2. ARGUS **suggests which of your shops to watch for this kind of product** — electronics at Amazon, Krëfel, Fnac,
-   Vanden Borre, MediaMarkt…; books at Fnac, Standaard Boekhandel, bol…; it never looks for headphones at a bookshop. You
-   tick or untick, and set a **maximum price** and/or a **deal alert** (“tell me when it is suddenly 10 / 20 / 30 / 40 /
-   50 % cheaper than usual”).
+<p align="center"><img src="images/screen-search.png" alt="The search page: one field, and under it what you follow" width="49%"> <img src="images/screen-shops.png" alt="Tick the shops to keep an eye on" width="49%"></p>
+<p align="center"><img src="images/screen-list.png" alt="The watch list with prices per shop, maximum price and deal alert" width="98%"></p>
+
+1. **Search** for a name (`Sony WH-1000XM5`), a **barcode** (`4548736132580`) or paste the **link** of a product. ARGUS asks
+   Google Shopping, Tweakers, Kieskeurig and your shops. For a name it shows what they found as pictures: **pick the item.**
+   A barcode or a link already says which item it is, so you go straight to the shops.
+2. **Tick the shops** you want to keep an eye on. They are grouped as Belgian shops, Dutch shops and Amazon (`.com.be`,
+   `.nl`, `.de`, `.fr`, `.it`, `.es` and `.co.uk`; pounds are converted to euros at the daily rate of the European Central
+   Bank, without shipping or import costs). Set a **maximum price** and/or a **deal alert** (“tell me when it is suddenly
+   10 / 20 / 30 / 40 / 50 % cheaper than usual”) and press **Follow**.
+   **If the page of your link can't be read** (blocked, built with JavaScript, no barcode), ARGUS asks you for the details, or
+   for the **page source**: open the page on a computer, press `Ctrl+U` (Mac `⌥⌘U`), then `Ctrl+A`, `Ctrl+C` and paste it in
+   ARGUS; or save it with `Ctrl+S` → *Webpage, HTML only* and choose that file. The source stays on your Home Assistant.
 3. It searches the product at every other shop, in many ways: by **barcode (EAN)** first, then by brand + model
    number, model number alone, the name, brand + the first words of the name, the shop's own product number, and through
    comparison sites and web search. Every candidate is **verified** (barcode, model number, title, no accessory or
@@ -38,6 +39,14 @@ through [HACS](https://hacs.xyz/)) and runs entirely on your own installation.
 5. Your **watch list** shows per product where it is cheapest and for how much, every shop coloured from **green (cheap)
    to red (dear)**, your maximum price and your deal alert (light → bright green) — both editable right there. Plus a
    **deal score**, a **price-history chart**, a **ticker**, Home Assistant **sensors** and **notifications**.
+
+### Google Shopping needs your own key
+
+Google [only answers browsers that run JavaScript](https://serpapi.com/blog/google-now-requires-javascript/), so a search
+from Home Assistant is usually refused. With a free key of [SerpApi](https://serpapi.com/pricing) (*More → Settings → Google
+Shopping*) Google Shopping does take part, including the offers that Shoparize, Channable and others place there. Only what you
+type on the search page is sent to SerpApi: one search for the results (two when you
+chose Belgium and the Netherlands together) and one for the shops of the item you pick. Without a key everything else keeps working.
 
 ### Prices from comparison services: ⓢ ⓟ ⓒ …
 
@@ -60,7 +69,7 @@ have yet — it asks you whether it is the same item:
 - **On your phone** (Home Assistant app): **one message per product per search round**, e.g. *“3 possible matches for
   Sony WH-1000XM5”*, with buttons **✓ Yes, all** / **✗ None** / **Open**. Other targets get a persistent notification with
   a link to the panel.
-- **In the panel**: *Prices → To confirm* lists every waiting find per product with shop, title, price, how it was found
+- **In the panel**: *My items → To confirm* lists every waiting find per product with shop, title, price, how it was found
   and whether the barcode/model matches, with **Yes** / **No** per shop or for all at once.
 
 **Yes**: from then on that shop's price is watched and counts for the price history, charts, deal score and alerts.
@@ -104,6 +113,7 @@ anything is fetched. A barcode confirmed by two shops is stored on the product, 
 - **Userscript (Tampermonkey)** — your own browser sends prices, performs searches shops block on servers, and adds the page
   you are viewing to ARGUS ("Add this page to ARGUS").
 - **Backup / restore / CSV**, a **news feed**, and **8 languages** (Dutch default).
+- **Light and dark**, following your Home Assistant; other colours, or those of your own theme, under *More → Settings*.
 - **Sensors** — tracked products, products at lowest price so far, price drops, targets reached, basket cost and saving,
   offers with errors, best deal score, plus one price sensor per product.
 - **Services** — `argus.add_product`, `remove_product`, `find_shops`, `refresh`, `verify_links`, `confirm_offer`,
@@ -119,26 +129,26 @@ anything is fetched. A barcode confirmed by two shops is stored on the product, 
 
 ### First start: the shop settings (legal gate)
 
-ARGUS ships **without any list of shops** and contacts **no website** until you import a *shop settings* file and accept
-the terms once. This is on purpose: which websites your Home Assistant contacts, and what that means legally, is your own
-decision and responsibility.
+ARGUS contacts **no website** until you choose the shops and accept the terms once. This is on purpose: which websites your
+Home Assistant contacts, and what that means legally, is your own decision and responsibility.
 
-- A ready-made **example** is in [`examples/argus-shops.example.json`](examples/argus-shops.example.json): 15 Belgian and
-  Dutch shops (Amazon, bol, Krëfel, Vanden Borre, MediaMarkt, Coolblue, Fnac, Standaard Boekhandel, ToyChamp, Dreamland, Brico, Gamma, Hubo, IKEA) with their categories.
+- **Standard shops, in one click**: choose Belgium, the Netherlands or both, read the terms, tick the box. That gives you the
+  Belgian and Dutch shops ARGUS knows, all Amazon sites nearby and the comparison sites; each can be switched off later.
+- Or import **your own file**; an example is in [`examples/argus-shops.example.json`](examples/argus-shops.example.json).
 - Format `argus-shop-settings`, version 1: per shop an id, name, domain, `reader` (`marketplace` / `retail` / `generic`),
   `categories` and a `search` template containing `{query}` and/or `{ean}`; optionally `finders` (`kind`: `websearch` or
   `aggregator`, with `domain` and `search`). Finders are websites too: they fall under the same terms and can be switched
-  off in *Manage → Settings → Finders*.
-- **Country** (*Manage → Settings*, Belgium or the Netherlands): a shop or finder can differ per country — `{country}` in
+  off in *More → Settings → Finders*.
+- **Country** (*More → Settings*: Belgium, the Netherlands or both): a shop or finder can differ per country — `{country}` in
   an address (`https://www.bol.com/{country}/nl/s/?searchtext={query}`), one value per country
   (`"domain": {"be": "kieskeurig.be", "nl": "kieskeurig.nl"}`) or `"countries": ["be"]` for a shop that only exists in one.
-- In the panel: *Manage → Shops & jobs → Import shop settings*, read the terms, tick the box.
-  You can withdraw at any time under *Manage → Legal*; from then on no shop is contacted.
-- The search URL of every shop can be changed in *Manage → Settings*: search the shop for the word `ARGUSTEST`, paste the
+- In the panel: *More → Shops & jobs → Import shop settings*, read the terms, tick the box.
+  You can withdraw at any time under *More → Legal*; from then on no shop is contacted.
+- The search URL of every shop can be changed in *More → Settings*: search the shop for the word `ARGUSTEST`, paste the
   address and ARGUS turns it into a template.
 
-> ⚠️ **The example search URLs (shops and finders) are best guesses and have not been verified against the live sites**, and shops change
-> their pages. Use *Manage → Parser lab* to test a shop and adjust the search URL where needed. Search engines such as Google block
+> ⚠️ **The search URLs of the standard shops and finders are best guesses and have not been verified against the live sites**, and shops change
+> their pages. Use *More → Parser lab* to test a shop and adjust the search URL where needed. Search engines such as Google block
 > servers quickly; ARGUS pauses a finder after a block and uses the others. Some shops block servers or
 > render results with JavaScript; the userscript and manual links are the fallback.
 
@@ -160,7 +170,8 @@ python scripts/i18n_extract.py        # lists untranslated strings per language
 
 The panel is a dependency-free web component (`custom_components/argus/panel/argus-panel.js`); translations live in
 `custom_components/argus/panel/i18n/<lang>.json` (English source text → translation). The brand kit is generated by
-`scripts/brand.py`.
+`scripts/brand.py`. The panel uses the typeface [Figtree](https://github.com/erikdkennedy/figtree) (OFL 1.1, bundled) and icons
+from [Lucide](https://lucide.dev) (ISC).
 
 ## Credits & support
 

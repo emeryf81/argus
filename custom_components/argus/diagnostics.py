@@ -8,8 +8,9 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
 from .const import CONF_NOTIFY, DOMAIN
+from .serpapi import CONF_SERPAPI_KEY
 
-REDACT = {CONF_NOTIFY}
+REDACT = {CONF_NOTIFY, CONF_SERPAPI_KEY}
 
 
 async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: ConfigEntry) -> dict[str, Any]:

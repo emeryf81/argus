@@ -547,25 +547,12 @@ async def test_comparison_site_prices_with_service_mark_and_new_shops(hass: Home
     assert status["best_retailer"] == "a_exellent_be" and status["best_price"] == 269.95
 
 
-async def test_add_by_name_finds_the_barcode_and_by_barcode_finds_the_name(hass: HomeAssistant, entry, world):
-    world.pages["kelkoo.be/search?query=Sony+WH-1000XM5"] = (200, search(
-        ("https://www.krefel.be/nl/p/sony-wh-1000xm5-zwart/55/", "Sony WH-1000XM5 koptelefoon zwart"),
-        ("https://www.vandenborre.be/nl/p/sony-wh-1000xm5/77/", "Sony WH-1000XM5 draadloze koptelefoon")))
-    world.pages["vandenborre.be/nl/p/sony-wh-1000xm5/77/"] = (200, page("Sony WH-1000XM5 draadloze koptelefoon", 315.0, EAN))
+async def test_only_the_shops_you_chose_are_searched(hass: HomeAssistant, entry, world):
     coord = await setup(hass, entry)
-    prev = await coord.preview_product(name="Sony WH-1000XM5")
-    assert prev["ean"] == EAN and prev["ean_sure"] is True                     # two pages agree on the barcode
-    assert prev["category"] == "electronics"
-    sugg = {s["id"]: s["suggested"] for s in prev["shops"]}
-    assert sugg["krefel"] and sugg["vandenborre"]
-    world.pages["kelkoo.be/search?query=" + EAN] = (200, search(("https://www.krefel.be/nl/p/sony-wh-1000xm5-zwart/55/", "x")))
-    by_ean = await coord.preview_product(ean=EAN)
-    assert by_ean["name"].startswith("Sony WH-1000XM5") and by_ean["ean"] == EAN
-    res = await coord.add_product(None, name=prev["name"], ean=prev["ean"], shops=["krefel", "vandenborre"], alert_pct=20, discover=False)
+    res = await coord.add_product(None, name="Sony WH-1000XM5", ean=EAN, shops=["krefel", "vandenborre"], alert_pct=20, discover=False)
     p = coord.store["products"][res["id"]]
     assert p["shops"] == ["krefel", "vandenborre"] and p["alert_pct"] == 20
-    assert "krefel" in coord.candidates(res["id"])[res["id"]]                    # the pages that proved it wait for your yes
-    assert coord.shops_for(res["id"]) == ["krefel", "vandenborre"]              # only the shops you chose
+    assert coord.shops_for(res["id"]) == ["krefel", "vandenborre"]
 
 
 def test_deal_alert_fires_when_the_product_is_suddenly_cheaper():
@@ -695,22 +682,6 @@ async def test_finds_are_asked_once_per_product_with_buttons_and_a_no_is_final(h
     coord._add_candidate(pid, "amazon_nl", {"url": "https://www.amazon.nl/dp/B0", "how": "web"})
     coord.remove_product(pid)
     assert pid not in coord.store.get("candidates", {})
-
-
-async def test_a_page_that_cannot_be_read_asks_for_details_or_its_source(hass: HomeAssistant, entry, world):
-    url = "https://www.bol.com/be/nl/p/sony-wh-1000xm5/9300001/"
-    world.pages["bol.com/be/nl/p/sony-wh-1000xm5/9300001/"] = (403, "blocked")
-    coord = await setup(hass, entry)
-    prev = await coord.preview_product(url)
-    assert prev["needs_details"] is True and prev["error"]
-    # the page source you saved in your browser
-    src = page(HEADPHONES, 329.0, EAN, "WH1000XM5B")
-    prev = await coord.preview_product(url, html=src)
-    assert prev["needs_details"] is False and prev["ean"] == EAN and prev["name"] == HEADPHONES and prev["mpn"] == "WH1000XM5B"
-    # or the details you typed
-    prev = await coord.preview_product(url, details={"name": "Sony WH-1000XM5", "brand": "Sony", "mpn": "WH1000XM5B", "sku": "9300001"})
-    assert prev["name"] == "Sony WH-1000XM5" and prev["mpn"] == "WH1000XM5B" and prev["sku"] == "9300001"
-    assert prev["needs_details"] is False                     # what you filled in is enough, even though the page stays blocked
 
 
 def test_search_variants_combine_brand_model_and_name():

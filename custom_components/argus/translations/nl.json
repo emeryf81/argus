@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ARGUS",
-        "description": "De meeste instellingen staan ook in het paneel: Beheer → Instellingen.",
+        "description": "De meeste instellingen staan ook in het paneel: Meer → Instellingen.",
         "data": {
           "discount_threshold": "Kortingsdrempel",
           "retailers": "Winkels",
@@ -323,7 +323,7 @@
       "fields": {
         "price": {
           "name": "Prijs",
-          "description": "Prijs in euro."
+          "description": "Prijs, in euro tenzij je een andere munt opgeeft."
         },
         "url": {
           "name": "Adres",
@@ -343,11 +343,15 @@
         },
         "via": {
           "name": "Via",
-          "description": "Waar de prijs vandaan komt."
+          "description": "Waar de prijs vandaan komt. Vul je dit in, geef dan ook de munt op bij een winkel die niet in euro verkoopt."
         },
         "gtins": {
           "name": "Barcodes",
           "description": "Barcodes (EAN/ISBN) die de pagina vermeldt."
+        },
+        "currency": {
+          "name": "Munt",
+          "description": "De munt van de prijs. Standaard: euro. Ponden worden omgerekend."
         }
       }
     },

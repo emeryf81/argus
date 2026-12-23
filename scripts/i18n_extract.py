@@ -19,10 +19,18 @@ for m in re.finditer(r'\bt\(\s*' + STR, js): add(json.loads('"' + m.group(1) + '
 # t(cond ? "a" : "b")
 for m in re.finditer(r'\bt\(\s*[^"()]*?\?\s*' + STR + r'\s*:\s*' + STR, js):
     add(json.loads('"' + m.group(1) + '"')); add(json.loads('"' + m.group(2) + '"'))
+# t(list.some((x) => x.a === "b") ? "a" : "b"): a condition with brackets of its own
+for m in re.finditer(r'\bt\([\w.]+\((?:[^()\n]|\([^()\n]*\))*\)\s*\?\s*' + STR + r'\s*:\s*' + STR, js):
+    add(json.loads('"' + m.group(1) + '"')); add(json.loads('"' + m.group(2) + '"'))
 # SECTIONS + label tables translated at render time
 sec = js[js.index("const SECTIONS = {"):js.index("class ArgusPanel")]
 for m in re.finditer(r'(?:label|hint): ' + STR, sec): add(m.group(1))
 for m in re.finditer(r'\["\w+", ' + STR + r'\]', sec): add(m.group(1))
+for blk in re.findall(r'\bt\(((?:[^"()]|"(?:[^"\\]|\\.)*")*\?(?:[^"()]|"(?:[^"\\]|\\.)*")*)\)', js):     # t(a ? "x" : b ? "y" : "z")
+    for m in re.finditer(r'[?:]\s*' + STR, blk): add(json.loads('"' + m.group(1) + '"'))
+for m in re.finditer(r'\[I\("\w+"\), ' + STR + r'\]', js): add(m.group(1))                                      # [icon, label]
+for m in re.finditer(r'\["\w+/\w+", ' + STR + ", " + STR + r'\]', sec): add(m.group(1)); add(m.group(2))     # More: name and explanation
+for m in re.finditer(r'\b(?:be|nl|amazon|other): ' + STR, sec): add(m.group(1))                                # groups of shops
 for blk in re.findall(r'sorts: \[(.*?)\]\s*\}', js): 
     for m in re.finditer(r'\["\w+", ' + STR + r'\]', blk): add(m.group(1))
 for m in re.finditer(r'(?:srcLabel|SOURCE_WORDS|KINDS) = \{(.*?)\};', js, re.S):
@@ -37,9 +45,10 @@ for m in re.finditer(STR, leg): add(json.loads('"' + m.group(1) + '"'))
 for c in ["Sealed", "Opened", "Built", "Incomplete", "Unknown", "Job"]: add(c)
 for m in re.finditer(r'\["\w+", ' + STR + r', \[', js[js.index("const COLOR_THEMES"):js.index("const COLOR_THEMES") + 1200]): add(m.group(1))
 # backend
-for f in ["coordinator.py", "models.py", "parsers.py", "lab.py", "client.py", "csv_import.py", "notifications.py", "__init__.py", "websocket_api.py", "shops.py", "sensor.py", "devtools.py", "report.py", "log_export.py", "config_flow.py", "news.py"]:
+for f in ["coordinator.py", "models.py", "parsers.py", "lab.py", "client.py", "csv_import.py", "notifications.py", "__init__.py", "websocket_api.py", "shops.py", "sensor.py", "devtools.py", "report.py", "log_export.py", "config_flow.py", "news.py", "search.py", "serpapi.py", "currency.py"]:
     src = open(B + f).read()
     for m in re.finditer(r'\b(?:T|tr|LocalizedError)\(\s*' + STR, src): add(ast.literal_eval('"' + m.group(1) + '"'))
+    for m in re.finditer(r"\b(?:T|tr)\('([^'\n]+)'\)", src): add(m.group(1))                                       # tr('…') inside an f-string
     for m in re.finditer(r'\b(?:T|tr|LocalizedError)\(\s*\n\s*' + STR, src): add(ast.literal_eval('"' + m.group(1) + '"'))
 us = open(B + "userscript.template.js").read()
 for m in re.finditer(r"\{\{tj?:(.*?)\}\}", us): add(m.group(1))
