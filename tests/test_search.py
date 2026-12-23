@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 from custom_components.argus import currency, serpapi, shops
+from custom_components.argus.client import Fetcher
 from custom_components.argus.const import DOMAIN
 from custom_components.argus.finders import result_items
 from custom_components.argus.parsers import parse_page
@@ -12,6 +13,7 @@ from custom_components.argus.search import group, match_name, same_item
 from tests.test_integration import (EAN, HEADPHONES, entry, fast_fetcher, no_first_check, no_manual_gap, no_refresh_gap, page,  # noqa: F401
                                     search, setup, world)
 
+REAL_GET = Fetcher._get                    # the other tests replace it by a pretend web
 BOL_RESULTS = ('<html><body><ul>'
                '<li><a href="/be/nl/p/sony-wh-1000xm5/9300001/"><img src="https://media.s-bol.example/xm5.jpg" alt=""></a>'
                '<a href="/be/nl/p/sony-wh-1000xm5/9300001/">Sony WH-1000XM5 draadloze koptelefoon</a><span>€ 329,00</span></li>'
@@ -249,3 +251,125 @@ def test_pounds_become_euros(rate):
     currency.set_rates({"GBP": 0.86})
     currency.set_rates({"GBP": 0.861})
     assert currency.RATES["GBP"] == 0.86                                      # a small move isn't a price drop
+
+
+def test_the_currency_is_that_of_the_chosen_price(rate):
+    recommended = '<script>{"priceCurrency":"EUR","price":"9.99"}</script>'
+    page_ = amazon("Sony WH-1000XM5", "200.00", "£").replace("<html>", "<html>" + recommended)
+    assert parse_page("amazon_uk", page_).price == 250.0                       # another offer on the page is in euros
+    hidden = '<html><input name="items[0.base][customerVisiblePrice][amount]" value="240.00"><input name="items[0.base][customerVisiblePrice][currencyCode]" value="%s">'
+    assert parse_page("amazon_uk", hidden % "EUR").price == 240.0 and parse_page("amazon_uk", hidden % "GBP").price == 300.0
+    ld = '<script type="application/ld+json">{"@type":"Product","name":"X","offers":[{"price":"80","priceCurrency":"GBP"},{"price":"120","priceCurrency":"EUR"}]}</script>'
+    assert parse_page("bol", ld).price == 100.0
+
+
+def test_one_sided_variants_are_other_items():
+    assert not same_item("Sony PS5", "Sony PS5 Slim 1TB")
+    assert not same_item("Sony PS5 Slim", "Sony PS5 Pro")
+    assert not same_item("Apple iPhone 15", "Apple iPhone 15 128 GB")
+    assert same_item("Apple iPhone 15 128GB zwart", "Apple iPhone 15 128 GB black")
+    assert same_item("Sony WH-1000XM5", "Sony WH-1000XM5 (WH1000XM5B.CE7) 30h")
+
+
+def test_products_with_the_same_path_stay_apart():
+    html = '<a href="/item?id=1&utm_source=x">Sony WH-1000XM5 zwart</a> <a href="/item?id=2">Sony WH-1000XM5 zilver</a> <a href="/item?id=1">Sony WH-1000XM5 zwart</a>'
+    assert len(result_items(html, "shop.example", "sony wh-1000xm5")) == 2
+
+
+async def test_rates_are_fetched_when_a_page_turns_out_to_be_in_pounds(hass, entry, web):  # noqa: F811
+    coord = await setup(hass, entry)
+    f = coord.fetcher
+    with patch.object(f, "_ensure_rates", AsyncMock()) as rates, patch.object(f, "_request", AsyncMock(return_value=(200, '"priceCurrency":"GBP"'))), \
+            patch.object(f, "_wait_turn", AsyncMock()), patch("custom_components.argus.client.asyncio.sleep", AsyncMock()):
+        await REAL_GET(f, "bol", "https://www.bol.com/be/nl/p/x/1/")
+        rates.assert_awaited_once()
+
+
+async def test_reported_prices_keep_their_currency(hass, entry, web, rate):  # noqa: F811
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "retailers": ["amazon_uk"]})
+    coord = await setup(hass, entry)
+    url = "https://www.amazon.co.uk/dp/B09XS7JWHH"
+    pid = (await coord.add_product(None, name="Sony WH-1000XM5", discover=False))["id"]
+    offer = coord.store["offers"].setdefault(pid, {}).setdefault("amazon_uk", {"url": url, "history": []})
+    await hass.services.async_call(DOMAIN, "report_price", {"price": 240, "url": url}, blocking=True)      # an automation: euros
+    assert offer["last_price"] == 240
+    coord.relay_result({"url": url, "price": 240, "currency": "EUR", "retailer": "amazon_uk", "product": pid})
+    assert offer["last_price"] == 240
+    coord.relay_result({"url": url, "price": 200, "currency": "GBP", "retailer": "amazon_uk", "product": pid})
+    assert offer["last_price"] == 250
+    with pytest.raises(ValueError, match="which currency"):
+        coord.report_price(200, url=url, via="userscript")                     # an older userscript doesn't say
+
+
+async def test_follow_confirms_only_what_was_on_screen(hass, entry, web):  # noqa: F811
+    coord = await setup(hass, entry)
+    s = coord.search.start(EAN)
+    rows = by_id(await done(s))
+    seen = {r: rows[r]["url"] or "" for r in ("krefel", "vandenborre")}
+    s.rows["krefel"]["url"] = "https://www.krefel.be/nl/p/something-else/99/"      # replaced after the panel drew it
+    res = await coord.search.follow(s.id, ["krefel", "vandenborre"], pages=seen)
+    assert set(coord.store["offers"][res["id"]]) == {"vandenborre"} and "krefel" in coord.store["candidates"][res["id"]]
+    assert res["followed"] == 2 and res["searching"] == 1
+
+
+async def test_a_page_of_another_product_is_not_offered(hass, entry, web):  # noqa: F811
+    web.pages["megekko.nl/product/sony-wh-1000xm5-zwart"] = (200, page("Sony WH-1000XM5 Zwart", 279.0, "4006381333931"))
+    coord = await setup(hass, entry)
+    s = coord.search.start("sony wh-1000xm5")
+    view = await done(s)
+    coord.search.pick(s.id, view["items"][0]["id"])
+    assert by_id(await done(s))["a_megekko_nl"]["state"] not in ("found", "maybe")
+
+
+async def test_no_more_found_shops_than_can_be_watched(hass, entry, web):  # noqa: F811
+    coord = await setup(hass, entry)
+    s = coord.search.start("sony wh-1000xm5")
+    view = await done(s)
+    coord.search.pick(s.id, view["items"][0]["id"])
+    await done(s)
+    coord.store["auto_shops"] = {f"a_{n}": {"id": f"a_{n}", "name": "x", "domain": f"x{n}.be"} for n in range(shops.MAX_AUTO_SHOPS)}
+    with pytest.raises(ValueError, match="at most 100"):
+        await coord.search.follow(s.id, ["a_megekko_nl"])
+    assert not coord.store["products"]
+
+
+async def test_standard_shops_enable_the_new_finders_and_respect_other_changes(hass, entry, web, hass_ws_client):  # noqa: F811
+    starter = shops.load_starter()
+    mine = {**starter, "finders": [f for f in starter["finders"] if f["id"] in ("tweakers", "kieskeurig")]}
+    legal = {"accepted": 1, "version": shops.LEGAL_VERSION}
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "legal": legal, "shop_profile": mine, "country": "be", "finders": ["tweakers"]})
+    await setup(hass, entry)
+    ws = await hass_ws_client(hass)
+
+    async def standard():
+        await ws.send_json_auto_id({"type": "argus/shop_settings/standard", "accept": True, "country": "benl"})
+        return await ws.receive_json()
+    real = shops.load_starter
+
+    def withdraw():
+        hass.loop.call_soon_threadsafe(lambda: hass.config_entries.async_update_entry(entry, options={**entry.options, "legal": None}))
+        return real()
+    with patch("custom_components.argus.shops.load_starter", withdraw):
+        assert (await standard())["success"] is False                          # the terms were withdrawn meanwhile
+    await hass.async_block_till_done()
+    assert entry.options["legal"] is None
+    hass.config_entries.async_update_entry(entry, options={**entry.options, "legal": legal})
+    await hass.async_block_till_done()
+    assert (await standard())["success"]
+    await hass.async_block_till_done()
+    on = entry.options["finders"]
+    assert "kieskeurig_nl" in on and "kieskeurig" not in on and len(on) == len(set(on))
+
+
+async def test_the_browser_gets_no_local_addresses(hass, entry, web):  # noqa: F811
+    from custom_components.argus.websocket_api import RelayView
+
+    coord = await setup(hass, entry)
+    work = {"total": 3, "items": [{"retailer": "a_x", "url": "https://x.example/p"}, {"retailer": "a_y", "url": "https://y.example/p"},
+                                  {"retailer": "bol", "url": "https://www.bol.com/p"}]}
+
+    async def check(url):
+        if "x.example" in url:
+            raise ValueError("not a public address")
+    with patch.object(coord.fetcher, "_check_public", check):
+        assert [i["retailer"] for i in (await RelayView._public(coord, work))["items"]] == ["a_y", "bol"]

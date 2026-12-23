@@ -323,7 +323,7 @@
       "fields": {
         "price": {
           "name": "Prijs",
-          "description": "Prijs in euro."
+          "description": "Prijs, in euro tenzij je een andere munt opgeeft."
         },
         "url": {
           "name": "Adres",
@@ -348,6 +348,10 @@
         "gtins": {
           "name": "Barcodes",
           "description": "Barcodes (EAN/ISBN) die de pagina vermeldt."
+        },
+        "currency": {
+          "name": "Munt",
+          "description": "De munt van de prijs. Standaard: euro. Ponden worden omgerekend."
         }
       }
     },

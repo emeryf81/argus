@@ -39,7 +39,7 @@ PRODUCT = {
 }
 
 OVERVIEW = {
-    "version": "0.1.0", "api": 1, "transport": "aiohttp", "language": "en", "languages": {"nl": "Nederlands", "en": "English"},
+    "version": "0.1.0", "api": 2, "transport": "aiohttp", "language": "en", "languages": {"nl": "Nederlands", "en": "English"},
     "shop_settings": {"imported": True, "ready": True, "accepted": NOW, "shops": 2, "legal_version": 1},
     "threshold": 60, "categories": {"electronics": "Electronics", "books": "Books", "toys_games": "Toys & games",
                                     "home_garden_diy": "Home, garden & DIY", "other": "Other"},
@@ -106,9 +106,14 @@ UNREAD = {**FIND, "kind": "url", "needs_details": True, "error": "blocked (HTTP 
 SEARCH = {"start": FIND, "state": PICKED, "pick": PICKED, "back": FIND, "cancel": {},
           "follow": {"id": "pabc123", "name": "Sony WH-1000XM5", "existing": False, "followed": 3, "searching": 1, "price": 269.95}}
 ANSWERS = {"argus/overview": OVERVIEW, "argus/collection": {"products": [PRODUCT]}, "argus/settings/get": SETTINGS,
-           "argus/product": PRODUCT, "argus/log": LOG, "argus/ticker": {"items": []}, "argus/notify/get": NOTIFY}
+           "argus/product": PRODUCT, "argus/log": LOG, "argus/shop_settings/standard": {"added": ["Amazon.de"], "shops": 2}, "argus/ticker": {"items": []}, "argus/notify/get": NOTIFY}
 SECTIONS = {"find": ["search"], "prices": ["today", "confirm", "all", "dset"], "overview": ["cost", "shops"], "log": ["all", "checks", "errors"],
             "manage": ["menu", "import", "links", "notify", "shops", "lab", "settings", "userscript", "backup", "legal", "about", "secret"]}
+
+
+# buttons and links a screen reader can't name
+NAMELESS = """() => [...window.__el.shadowRoot.querySelectorAll('button, a[href]')].filter((b) => !b.textContent.trim() && !b.title
+  && b.getAttribute('aria-hidden') !== 'true' && !b.getAttribute('aria-label') && !b.querySelector('img[alt]:not([alt=""])')).map((b) => b.outerHTML.slice(0, 90))"""
 
 
 def main():
@@ -148,6 +153,9 @@ def main():
                     page.evaluate("() => { window.__el._rendered = false; window.__el.shadowRoot.innerHTML = ''; }")
                 elif "<svg" in page.locator(".wrap").inner_text():      # an icon that was escaped like ordinary text
                     crashed.append(f"{cur[0]}: icon shown as text")
+                nameless = page.evaluate(NAMELESS)
+                if nameless:
+                    crashed.append(f"{cur[0]}: no name for {nameless}")
         import os
         shots = os.environ.get("SHOT_DIR")
         def shot(name, width=1280, height=900):
@@ -176,13 +184,20 @@ def main():
         page.locator("[data-tick=vandenborre]").check()
         page.locator("[data-tickall=amazon]").click()
         expect("f.ticked.size === 4", "tick all")
+        expect("r.activeElement && r.activeElement.dataset.tickall === 'amazon'", "tick all keeps the keyboard focus")
+        page.locator("[data-tick=krefel]").focus()
+        page.evaluate("() => window.__el.showFind()")
+        expect("r.activeElement && r.activeElement.dataset.tick === 'krefel'", "a redraw keeps the keyboard focus")
+        page.locator("[data-falert='20']").click()
+        expect("r.querySelector('[data-falert=\"20\"]').getAttribute('aria-pressed') === 'true' && r.querySelector('[data-falert=\"10\"]').getAttribute('aria-pressed') === 'false'", "alert state")
         page.locator("#f_target").fill("250")
         shot("shops")
         shot("shops_phone", 390, 800)
         page.locator("#f_follow").click()
         page.locator(".fdone").wait_for()
         call = page.evaluate("() => window.__calls.filter((m) => m.action === 'follow')")[0]
-        if sorted(call["shops"]) != ["amazon_be", "amazon_uk", "krefel", "vandenborre"] or call["target_price"] != 250:
+        if sorted(call["shops"]) != ["amazon_be", "amazon_uk", "krefel", "vandenborre"] or call["target_price"] != 250 \
+                or call["pages"].get("krefel") != "https://krefel.example/p" or call["pages"].get("vandenborre") != "":
             crashed.append(f"follow: {call}")
         shot("done")
         cur[0] = "unreadable page"
@@ -197,6 +212,15 @@ def main():
             cur[0] = name
             page.evaluate("([s, u]) => { const e = window.__el; e.state.section = s; e.state.sub[s] = u; e.render(true); }", [sec, sub])
             shot(name)
+        cur[0] = "rule editor"
+        page.evaluate("""() => { const e = window.__el; e.state.section = 'manage'; e.state.sub.manage = 'notify'; const N = e.state.notif;
+          N.edit = JSON.parse(JSON.stringify(N.data.rules[0])); N.idx = 0; N.edit.scope.type = 'categories'; e.render(true); }""")
+        expect("r.getElementById('n_theme_add') && !r.getElementById('n_theme_add').textContent.includes('<svg')", "category names are plain text")
+        expect("[...r.querySelectorAll('[data-rmt]')].every((b) => b.getAttribute('aria-label'))", "remove a recipient has a name")
+        cur[0] = "adding the standard shops"
+        page.evaluate("() => { const e = window.__el; e.state.draft = {}; e.state.settings = {}; e.state.section = 'find'; e.render(true); e.openShopSettings('standard'); const r = e.shadowRoot; r.getElementById('ss_ok').click(); r.getElementById('ss_go').click(); }")
+        page.wait_for_timeout(2200)
+        expect("window.__el.state.settings === null && window.__el.state.draft === null", "Settings are read again")
         cur[0] = "dialog"
         page.evaluate("() => window.__el.openSet('pabc123')")
         page.wait_for_timeout(300)

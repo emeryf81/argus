@@ -1349,5 +1349,13 @@
 "Google Shopping (SerpApi) gives an error (HTTP {status}).": "Google Shopping (SerpApi) geeft een fout (HTTP {status}).",
 "Show all": "Alles tonen",
 "“ARGUS” (the default) is light or dark like your Home Assistant; “Home Assistant” takes over the colours of your theme. The choice is kept in this browser.": "“ARGUS” (standaard) is licht of donker zoals je Home Assistant; “Home Assistant” neemt de kleuren van je thema over. De keuze wordt in deze browser bewaard.",
-"ARGUS": "ARGUS"
+"ARGUS": "ARGUS",
+"good discount": "goede korting",
+"target price reached": "streefprijs bereikt",
+"Accept the terms": "Voorwaarden aanvaarden",
+"Accept": "Aanvaarden",
+"Answer in ARGUS": "Antwoord in ARGUS",
+"ARGUS can't tell in which currency this price is. Install the newest userscript in your browser.": "ARGUS weet niet in welke munt deze prijs is. Installeer het nieuwste userscript in je browser.",
+"ARGUS can watch at most {n} shops it found itself. Untick the new shops.": "ARGUS kan hoogstens {n} zelf gevonden winkels volgen. Vink de nieuwe winkels uit.",
+"Use these shops": "Deze winkels gebruiken"
 }

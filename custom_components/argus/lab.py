@@ -105,7 +105,7 @@ def analyze(rid: str, page: str, parsed: Any, product: dict[str, Any] | None, *,
     for n in nodes:
         from .parsers import _offer_prices
 
-        ld_prices += _offer_prices(n.get("offers"))
+        ld_prices += [p for p, _cur in _offer_prices(n.get("offers"))]
     if nodes:
         add("info", T("Product data (JSON-LD): {n} product(s){prices}.", n=len(nodes),
                       prices=T(", price {prices}", prices=", ".join(f"€{p:.2f}" for p in ld_prices[:4])) if ld_prices else T(", without a price")))

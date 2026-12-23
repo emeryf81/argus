@@ -1,11 +1,13 @@
 """Websocket API used by the sidebar panel."""
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 import time
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import voluptuous as vol
 from aiohttp import web
@@ -143,6 +145,7 @@ def ws_overview(hass, connection, msg):
                                   vol.Optional("details", default={}): {vol.Optional(k): vol.All(str, vol.Length(max=200))
                                                                         for k in ("name", "brand", "mpn", "sku", "ean")},
                                   vol.Optional("shops", default=[]): vol.All([vol.All(str, vol.Length(max=60))], vol.Length(max=200)),
+                                  vol.Optional("pages"): {vol.All(str, vol.Length(max=60)): vol.All(str, vol.Length(max=4000))},
                                   vol.Optional("name", default=""): vol.All(str, vol.Length(max=160)),
                                   vol.Optional("target_price"): vol.Any(None, vol.All(vol.Coerce(float), vol.Range(min=0.01, max=100000))),
                                   vol.Optional("alert_pct"): vol.Any(None, vol.In(ALERT_STEPS))})
@@ -157,7 +160,8 @@ async def ws_search(hass, connection, msg):
     try:
         if action == "follow":
             connection.send_result(msg["id"], await desk.follow(sid, msg["shops"], target_price=msg.get("target_price"),
-                                                                alert_pct=msg.get("alert_pct"), name=msg["name"].strip() or None))
+                                                                alert_pct=msg.get("alert_pct"), name=msg["name"].strip() or None,
+                                                                pages=msg.get("pages")))
             return
         if action == "cancel":
             desk.cancel(sid)
@@ -178,7 +182,7 @@ async def ws_search(hass, connection, msg):
 async def ws_shop_settings_standard(hass, connection, msg):
     """Use the standard shops that come with ARGUS (Belgium, the Netherlands, Amazon), or add the ones you miss to your
     own settings. Like an import: only with the terms accepted."""
-    from .shops import CONF_LEGAL, CONF_SHOP_PROFILE, LEGAL_VERSION, load_starter, merge_starter, validate_settings
+    from .shops import CONF_LEGAL, CONF_SHOP_PROFILE, DEFAULT_COUNTRY, LEGAL_VERSION, load_starter, merge_starter, validate_settings
 
     coord = _coord(hass)
     if coord is None:
@@ -187,18 +191,25 @@ async def ws_shop_settings_standard(hass, connection, msg):
     if msg["accept"] is not True:
         connection.send_error(msg["id"], "invalid_format", T("Accept the terms to import shop settings."))
         return
-    options = dict(coord.entry.options)
+    legal = coord.entry.options.get(CONF_LEGAL)
+    starter = await hass.async_add_executor_job(load_starter)
+    options = dict(coord.entry.options)            # read after the wait: nothing another administrator saved is undone
+    if options.get(CONF_LEGAL) != legal:
+        connection.send_error(msg["id"], "invalid_format", T("Accept the terms to import shop settings."))
+        return
+    old, country = options.get(CONF_SHOP_PROFILE), msg.get("country") or options.get("country") or "benl"
     try:
-        profile, added = merge_starter(options.get(CONF_SHOP_PROFILE), await hass.async_add_executor_job(load_starter))
+        profile, added = merge_starter(old, starter)
         profile = validate_settings(profile)
+        had = {f["id"] for f in validate_settings(old, options.get("country") or DEFAULT_COUNTRY).get("finders", [])} if old else set()
+        new_finders = [f["id"] for f in validate_settings(profile, country).get("finders", []) if f["id"] not in had]
     except (ValueError, TypeError, AttributeError) as err:
         connection.send_error(msg["id"], "invalid_format", str(err))
         return
-    new_finders = [f["id"] for f in profile.get("finders", []) if f["name"] in added]
     if isinstance(options.get("finders"), list):
         options["finders"] = [*options["finders"], *(f for f in new_finders if f not in options["finders"])]
     options[CONF_SHOP_PROFILE] = profile
-    options["country"] = msg.get("country") or options.get("country") or "benl"
+    options["country"] = country
     options[CONF_LEGAL] = {"accepted": time.time(), "version": LEGAL_VERSION, "user": connection.user.id if connection.user else None}
     coord.log("info", "settings", T("Standard shops added: {n}; terms accepted", n=len(added)), source="panel")
     coord._save()
@@ -849,8 +860,22 @@ class RelayView(HomeAssistantView):
             from .shops import ready
             return self.json({"ready": ready() and coord.relay_enabled})
         if request.query.get("mode") == "continuous":          # the userscript's continuous check
-            return self.json(coord.continuous_items(min(limit, 50)))
-        return self.json(coord.relay_items(limit))
+            return self.json(await self._public(coord, coord.continuous_items(min(limit, 50))))
+        return self.json(await self._public(coord, coord.relay_items(limit)))
+
+    @staticmethod
+    async def _public(coord, work: dict[str, Any]) -> dict[str, Any]:
+        """A shop ARGUS found itself: your browser gets the same limits as the server, never an address on the local network."""
+        hosts = {urlparse(i["url"]).hostname: i for i in work["items"] if i["retailer"].startswith("a_")}
+
+        async def bad(host: str | None, url: str) -> str | None:
+            try:
+                await coord.fetcher._check_public(url)
+            except ValueError:
+                return host
+            return None
+        refused = set(await asyncio.gather(*(bad(h, i["url"]) for h, i in hosts.items()))) - {None}
+        return {**work, "items": [i for i in work["items"] if not (i["retailer"].startswith("a_") and urlparse(i["url"]).hostname in refused)]}
 
     async def post(self, request: web.Request) -> web.Response:
         coord = _coord(request.app[KEY_HASS])

@@ -1349,5 +1349,13 @@
 "Google Shopping (SerpApi) gives an error (HTTP {status}).": "Google Shopping (SerpApi) memberi galat (HTTP {status}).",
 "Show all": "Tampilkan semua",
 "“ARGUS” (the default) is light or dark like your Home Assistant; “Home Assistant” takes over the colours of your theme. The choice is kept in this browser.": "“ARGUS” (bawaan) terang atau gelap mengikuti Home Assistant Anda; “Home Assistant” memakai warna tema Anda. Pilihan disimpan di browser ini.",
-"ARGUS": "ARGUS"
+"ARGUS": "ARGUS",
+"good discount": "diskon bagus",
+"target price reached": "harga target tercapai",
+"Accept the terms": "Terima ketentuan",
+"Accept": "Terima",
+"Answer in ARGUS": "Jawab di ARGUS",
+"ARGUS can't tell in which currency this price is. Install the newest userscript in your browser.": "ARGUS tidak tahu mata uang harga ini. Pasang userscript terbaru di browser Anda.",
+"ARGUS can watch at most {n} shops it found itself. Untick the new shops.": "ARGUS dapat memantau paling banyak {n} toko yang ditemukannya sendiri. Hapus centang toko baru.",
+"Use these shops": "Gunakan toko ini"
 }

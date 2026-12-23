@@ -1349,5 +1349,13 @@
 "Google Shopping (SerpApi) gives an error (HTTP {status}).": "Google Shopping (SerpApi) 返回错误（HTTP {status}）。",
 "Show all": "显示全部",
 "“ARGUS” (the default) is light or dark like your Home Assistant; “Home Assistant” takes over the colours of your theme. The choice is kept in this browser.": "“ARGUS”（默认）会随 Home Assistant 切换浅色或深色；“Home Assistant”使用您主题的颜色。该选择保存在此浏览器中。",
-"ARGUS": "ARGUS"
+"ARGUS": "ARGUS",
+"good discount": "不错的折扣",
+"target price reached": "已达到目标价",
+"Accept the terms": "接受条款",
+"Accept": "接受",
+"Answer in ARGUS": "在 ARGUS 中回答",
+"ARGUS can't tell in which currency this price is. Install the newest userscript in your browser.": "ARGUS 无法判断此价格的货币。请在浏览器中安装最新的用户脚本。",
+"ARGUS can watch at most {n} shops it found itself. Untick the new shops.": "ARGUS 最多可关注 {n} 家自行发现的商店。请取消勾选新商店。",
+"Use these shops": "使用这些商店"
 }

@@ -386,7 +386,7 @@ def result_items(page: str, domain: str, query: str, market: bool = False) -> li
     result's own piece of the page and only serve as a hint: the price that counts is read from the shop's page later."""
     from urllib.parse import urljoin
 
-    from .parsers import NAV_PATH_RE, TITLE_DOUBT
+    from .parsers import NAV_PATH_RE, TITLE_DOUBT, normalize_url
 
     base = f"https://www.{domain}/"
     found: dict[str, dict[str, Any]] = {}
@@ -398,7 +398,7 @@ def result_items(page: str, domain: str, query: str, market: bool = False) -> li
         score, missing = title_score(query, None, title)
         if score < TITLE_DOUBT or missing:
             return
-        key = urlparse(url).path.rstrip("/").lower() if url else title.lower()
+        key = normalize_url(url).replace("/?", "?").rstrip("/").lower() if url else title.lower()     # /item?id=1 is not /item?id=2
         cur = found.get(key)
         if cur is None:
             found[key] = {"title": title, "url": url, "image": image, "price": price, "score": score, "pos": len(found)}

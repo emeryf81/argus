@@ -1108,7 +1108,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             o["relay_ts"] = time.time()                      # the continuous check doesn't ask for it again at once
         if price:
             self.report_price(float(price), url=url, product=pid, retailer=rid, title=item.get("title"), via="relay",
-                              gtins=item.get("gtins"))
+                              gtins=item.get("gtins"), currency=item.get("currency"))
             status = "ok"
         else:
             self.log("warning", "userscript", T("your browser could not fetch the price either: {error}", error=str(error or "")[:120] or "?"),
@@ -1123,13 +1123,16 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def report_price(self, price: float, *, url: str | None = None, product: str | None = None,
                      retailer: str | None = None, title: str | None = None, via: str | None = None,
-                     gtins: list[str] | None = None) -> str:
-        """Accept a price observed elsewhere (userscript, automation). Returns the product id."""
+                     gtins: list[str] | None = None, currency: str | None = None) -> str:
+        """Accept a price observed elsewhere (userscript, automation). Returns the product id. Without a currency it is
+        in euros, except from a browser at a shop that sells in another one: then it can't be known."""
         if url and not retailer:
             retailer = retailer_from_url(url)
-        if url and retailer and (cur := currency_of(retailer)) != "EUR":    # the browser reads the shop's own currency
-            if (euros := to_eur(price, cur)) is None:
-                raise LocalizedError("the price is in {currency} and there is no exchange rate yet", currency=cur)
+        if not currency and via and retailer and currency_of(retailer) != "EUR":
+            raise LocalizedError("ARGUS can't tell in which currency this price is. Install the newest userscript in your browser.")
+        if currency and currency != "EUR":
+            if (euros := to_eur(price, currency)) is None:
+                raise LocalizedError("the price is in {currency} and there is no exchange rate yet", currency=str(currency)[:3])
             price = euros
         pid = normalize_product_id(product) if product else None
         found: tuple[str, str] | None = None

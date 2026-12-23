@@ -323,7 +323,7 @@
       "fields": {
         "price": {
           "name": "Price",
-          "description": "Price in euro."
+          "description": "Price, in euro unless you give another currency."
         },
         "url": {
           "name": "Address",
@@ -348,6 +348,10 @@
         "gtins": {
           "name": "Barcodes",
           "description": "Barcodes (EAN/ISBN) the page declares."
+        },
+        "currency": {
+          "name": "Currency",
+          "description": "What the price is in. Default: euro. Pounds are converted."
         }
       }
     },

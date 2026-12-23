@@ -79,7 +79,7 @@ const signPct = (v) => (v == null ? "–" : `${v > 0 ? "+" : ""}${v.toLocaleStri
 const DATE = (ts, o = { day: "2-digit", month: "short" }) => new Date(ts * 1000).toLocaleDateString(LOC, o);
 const TIME = (ts) => new Date(ts * 1000).toLocaleTimeString(LOC, { hour: "2-digit", minute: "2-digit" });
 /** What this panel needs from the server (API_LEVEL in const.py). Different = Home Assistant still runs older code. */
-const API_LEVEL = 1;
+const API_LEVEL = 2;
 /** How a price was read, as one letter: ⓤ your own browser (userscript), ⌂ the shop's own site. */
 /** One set of line icons for the whole panel (Lucide, ISC licence, https://lucide.dev). */
 const ICONS = {
@@ -361,7 +361,7 @@ a.btn{text-decoration:none}.btn[disabled]{opacity:.45;pointer-events:none}.btn.s
 .sub button:not(.btn):hover{color:var(--ar-text)}.sub button.on:not(.btn){color:var(--ar-text)}.sub button.on:not(.btn)::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--ar-accent)}
 .sub .secretlink{flex:1;min-width:40px;opacity:0;cursor:default;padding:0}
 .phead{margin:0 0 6px}.phead h2{font-size:30px;line-height:1.1;font-weight:800;letter-spacing:-.02em;margin:4px 0 4px}.phead p{margin:0;color:var(--ar-muted)}.back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:4px 0;cursor:pointer;color:var(--ar-accent);font-weight:600}
-h2.sec{font-size:20px;line-height:1.2;font-weight:700;letter-spacing:-.01em;margin:30px 0 12px;display:flex;align-items:center;gap:10px}h2.sec:first-child{margin-top:0}h2.sec .n{font-size:14px;color:var(--ar-muted);font-weight:500;letter-spacing:0}h2.sec a{margin-left:auto;font-size:15px;font-weight:600;letter-spacing:0;cursor:pointer;text-decoration:none}
+h2.sec{font-size:20px;line-height:1.2;font-weight:700;letter-spacing:-.01em;margin:30px 0 12px;display:flex;align-items:center;gap:10px}h2.sec:first-child{margin-top:0}h2.sec .n{font-size:14px;color:var(--ar-muted);font-weight:500;letter-spacing:0}h2.sec .lnk{margin-left:auto;font-size:15px;letter-spacing:0}.lnk{border:0;background:none;padding:4px 0;font:inherit;font-weight:600;color:var(--ar-accent);cursor:pointer}.lnk:hover{text-decoration:underline}
 /* ---- key figures: one quiet row, not a wall of boxes */
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 24px;margin:0 0 24px}
 .kpi small{color:var(--ar-muted);font-size:14px}.kpi small .i{display:none}.kpi b{display:block;font-size:30px;line-height:1.15;font-weight:800;letter-spacing:-.025em;font-variant-numeric:tabular-nums}.kpi .sub2{font-size:13px;color:var(--ar-muted)}
@@ -440,7 +440,7 @@ fieldset{border:0;border-top:1px solid var(--ar-line);padding:18px 0 4px;margin:
 .wask{display:inline-flex;gap:4px;align-items:center;font-size:13px;font-weight:600;padding:1px 8px;border-radius:7px;background:color-mix(in srgb,var(--ar-gold) 28%,var(--ar-card));color:var(--ar-text);cursor:pointer;text-decoration:none}
 .vbadge{color:var(--ar-muted);font-weight:700;cursor:help;margin-left:3px}.vbadge.css{color:var(--ar-purple)}
 /* ---- search results */
-.fnote{background:var(--ar-soft);border-radius:12px;padding:12px 16px;margin:18px 0}.fnote a{cursor:pointer;font-weight:600;margin-left:6px}.fnote a.muted{color:var(--ar-muted);font-weight:500}
+.fnote{background:var(--ar-soft);border-radius:12px;padding:12px 16px;margin:18px 0}.fnote .lnk{margin-left:6px}.fnote .lnk.muted{color:var(--ar-muted);font-weight:500}
 .fstate{text-align:center;padding:34px 0;font-size:20px;font-weight:600;color:var(--ar-text)}.fsrc{display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 18px;font-size:14px;color:var(--ar-muted)}.fsrc span{display:inline-flex;gap:6px;align-items:center}.fsrc .ok .i{color:var(--ar-green)}.fsrc .spin{width:11px;height:11px;border-width:1.5px}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
 .fitem{display:flex;flex-direction:column;gap:5px;text-align:left;background:var(--ar-card);border:1px solid var(--ar-line);border-radius:var(--ar-radius);padding:10px 10px 14px;cursor:pointer}.fitem>*:not(.fpic){padding:0 4px}.fitem:hover,.fitem:focus-visible{border-color:var(--ar-accent);box-shadow:inset 0 0 0 1px var(--ar-accent)}.fitem .muted{font-size:13px;margin-top:auto}.fitem b{font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -773,7 +773,7 @@ class ArgusPanel extends HTMLElement {
       : `<div class="muted">${(this.state.data.first_checks || []).includes(s.id) ? I("clock") + " " + t("looking for shops…") : Object.keys(s.offers || {}).length ? t("no price") : t("no shop links yet")}</div>`;
     const strip = offers.map(([rid, o]) => `<a class="wshop" href="${esc(o.url || "#")}" target="_blank" rel="noopener noreferrer" data-stop style="--c:${tone(o.price)}" title="${esc(R[rid] || rid)}: ${esc(EUR(o.price))}">${esc((R[rid] || rid).slice(0, 14))} <b>${EUR0(o.price)}</b>${o.via && o.via.startsWith("css:") ? viaMark(o.via) : ""}</a>`).join("");
     const steps = (this.state.data.alert_steps || [10, 20, 30, 40, 50]);
-    const alerts = steps.map((p) => `<button class="walert ${s.alert_pct === p ? "on" : ""}" data-alert="${p}" data-pid="${esc(s.id)}" style="--c:${alertTone(p)}" title="${esc(t("Tell me when it is {pct}% cheaper than usual", { pct: p }))}">−${p}%</button>`).join("");
+    const alerts = steps.map((p) => `<button class="walert ${s.alert_pct === p ? "on" : ""}" data-alert="${p}" aria-pressed="${s.alert_pct === p}" data-pid="${esc(s.id)}" style="--c:${alertTone(p)}" title="${esc(t("Tell me when it is {pct}% cheaper than usual", { pct: p }))}">−${p}%</button>`).join("");
     const hit = s.target_hit ? " hit" : "";
     return `<div class="wrow" style="--i:${i}" data-set="${esc(s.id)}" tabindex="0"><div class="wimg">${this.img(s)}</div>
       <div class="wname"><b>${esc(s.name || s.ean || s.id)}</b><div class="muted">${[s.brand, this.catName(s.category), s.priority ? "★".repeat(s.priority) : ""].filter(Boolean).map(esc).join(" · ")}</div>${(s.candidates || []).length || this.badges(s, true) ? `<div class="badges inl">${(s.candidates || []).length ? `<a class="wask" data-goto="prices/confirm" data-stop title="${esc(t("Found elsewhere: is it the same item?"))}">${I("search")} ${t("{n} to confirm", { n: s.candidates.length })}</a>` : ""}${this.badges(s, true)}</div>` : ""}</div>
@@ -793,7 +793,7 @@ class ArgusPanel extends HTMLElement {
     root.querySelectorAll(".walert").forEach((b) => b.addEventListener("click", (e) => {
       e.stopPropagation();
       const p = this.products.find((x) => x.id === b.dataset.pid) || {}, pct = +b.dataset.alert, off = p.alert_pct === pct;
-      b.parentElement.querySelectorAll(".walert").forEach((x) => x.classList.toggle("on", !off && x === b));
+      b.parentElement.querySelectorAll(".walert").forEach((x) => { const on = !off && x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
       save(b.dataset.pid, { alert_pct: off ? null : pct }, off ? t("Deal alert off") : t("You get a message when it is {pct}% cheaper than usual", { pct }));
     }));
     this.shadowRoot.querySelectorAll("[data-view]").forEach((c) => c.onclick = () => { this.state.view = c.dataset.view; this.persist(); this.renderContent(); });
@@ -895,13 +895,13 @@ class ArgusPanel extends HTMLElement {
     const all = this.products; if (!all.length) return "";
     const wait = all.reduce((n, s) => n + (s.candidates || []).length, 0);
     return `${wait ? `<button class="askbar" type="button" data-goto="prices/confirm">${I("search")}<span>${t("Found elsewhere: is it the same item?")} ${t("{n} to confirm", { n: wait })}</span><span>${I("next")}</span></button>` : ""}
-      <h2 class="sec">${t("My items")} <span class="n">${all.length}</span><a data-goto="prices/all">${t("Show all")}</a></h2>
+      <h2 class="sec">${t("My items")} <span class="n">${all.length}</span><button class="lnk" type="button" data-goto="prices/all">${t("Show all")}</button></h2>
       <div class="mine">${this.sorted(all, "score").slice(0, 6).map((s) => { const d = this.discountOf(s); return `<button class="mrow" type="button" data-set="${esc(s.id)}"><span class="wimg">${this.img(s)}</span><span style="min-width:0"><b>${esc(s.name || s.id)}</b><span class="muted">${s.best_retailer ? t("at {shop}", { shop: esc(this.state.data.retailers[s.best_retailer] || s.best_retailer) }) : t("no price")}</span></span><span class="mp"><b>${s.best_price != null ? EUR(s.best_price) : "–"}</b>${d != null && d >= 1 ? `<span class="badge red">−${Math.round(d)}%</span>` : ""}</span></button>`; }).join("")}</div>`;
   }
   /** Shops that come with ARGUS but are not in your settings yet (all Amazon sites, for example). */
   standardHint(ss) {
     let off = false; try { off = localStorage.getItem("argus_std_hint") === String(ss.standard_missing); } catch (e) { /* ignore */ }
-    return ss.standard_missing && !off ? `<div class="fnote">${I("plus")} ${t("{n} standard shops are not in your list yet, such as the other Amazon sites.", { n: ss.standard_missing })} <a id="f_std">${t("Add them")} →</a> <a id="f_stdx" class="muted">${t("No thanks")}</a></div>` : "";
+    return ss.standard_missing && !off ? `<div class="fnote">${I("plus")} ${t("{n} standard shops are not in your list yet, such as the other Amazon sites.", { n: ss.standard_missing })} <button class="lnk" type="button" id="f_std">${t("Add them")} →</button> <button class="lnk muted" type="button" id="f_stdx">${t("No thanks")}</button></div>` : "";
   }
   findBody() {
     const f = this.state.find, v = f.view;
@@ -917,7 +917,7 @@ class ArgusPanel extends HTMLElement {
     const src = `<div class="fsrc">${v.sources.map((x) => `<span class="${x.state}" title="${esc(x.error ? tx(x.error) : "")}">${mark[x.state]} ${esc(x.name)}</span>`).join("")}</div>`;
     const ss = this.state.data.shop_settings || {};
     const google = !ss.google && v.sources.some((x) => /google/i.test(x.id) && x.state === "failed")
-      ? `<div class="fnote">${I("info")} ${t("Google refuses searches that don't come from a browser. With your own free key Google Shopping does take part.")} <a data-goto="manage/settings">${t("Set it up")} →</a></div>` : "";
+      ? `<div class="fnote">${I("info")} ${t("Google refuses searches that don't come from a browser. With your own free key Google Shopping does take part.")} <button class="lnk" type="button" data-goto="manage/settings">${t("Set it up")} →</button></div>` : "";
     if (!v.items.length) return v.busy ? `<p class="fstate"><span class="spin"></span> ${t("Searching…")}</p>${src}` : `${this.emptyState(I("search"), t("Nothing found. Try fewer words, or paste the link of the product at any shop."))}${src}${google}`;
     return `<h2 class="sec">${t("Which one is it?")} ${v.busy ? `<span class="spin"></span>` : ""}</h2>
       <div class="fgrid">${v.items.map((i) => `<button class="fitem" data-pick="${esc(i.id)}"><span class="fpic">${i.image ? `<img src="${esc(thumb(i.image, 320))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-fb="${esc(I("box"))}" onerror="this.outerHTML=this.dataset.fb">` : I("box")}</span><b>${esc(i.title)}</b><span class="fp">${i.price != null ? t("from {price}", { price: EUR(i.price) }) : ""}</span><span class="muted">${esc(i.sources.join(" · "))}</span></button>`).join("")}</div>${src}${google}`;
@@ -951,7 +951,7 @@ class ArgusPanel extends HTMLElement {
     if (!v || v.stage !== "shops" || v.needs_details || !v.shops.length) return "";
     const steps = this.state.data.alert_steps || [10, 20, 30, 40, 50];
     return `<div class="fbarx"><label class="wmax">${t("Max. price")} € <input id="f_target" type="text" inputmode="decimal" autocomplete="off" data-money value="${esc(f.target)}" placeholder="${t("optional")}"></label>
-      <div><span class="muted">${t("Tell me when it is cheaper than usual by")}</span> <span class="walerts">${steps.map((x) => `<button class="walert ${f.alert === x ? "on" : ""}" data-falert="${x}" style="--c:${alertTone(x)}" type="button">${x}%</button>`).join("")}</span></div>
+      <div><span class="muted">${t("Tell me when it is cheaper than usual by")}</span> <span class="walerts">${steps.map((x) => `<button class="walert ${f.alert === x ? "on" : ""}" data-falert="${x}" aria-pressed="${f.alert === x}" style="--c:${alertTone(x)}" type="button">${x}%</button>`).join("")}</span></div>
       <button class="btn" id="f_follow" type="button" ${f.ticked.size ? "" : "disabled"}>${this.followLabel()}</button></div>`;
   }
   followLabel() { const n = this.state.find.ticked.size; return `${I("eye")} ${n ? t(n === 1 ? "Follow at {n} shop" : "Follow at {n} shops", { n }) : t("Tick at least one shop")}`; }
@@ -1041,10 +1041,13 @@ class ArgusPanel extends HTMLElement {
     if (this.state.section !== "find") return;
     if (full) return this.renderContent();
     const body = this.shadowRoot.getElementById("f_body"), bar = this.shadowRoot.getElementById("f_bar"); if (!body) return;
-    const typing = this.shadowRoot.activeElement && this.shadowRoot.activeElement.id === "f_name";
-    const caret = typing ? this.shadowRoot.activeElement.selectionStart : 0;
+    // whatever had the keyboard focus gets it back after the redraw
+    const el = this.shadowRoot.activeElement, had = el && body.contains(el) ? el : null, caret = had && had.id === "f_name" ? had.selectionStart : null;
+    const attr = had && ["data-pick", "data-tick", "data-tickall", "data-goto", "href"].find((a) => had.hasAttribute(a));
+    const again = !had ? null : had.id ? `#${had.id}` : attr ? `[${attr}="${CSS.escape(had.getAttribute(attr))}"]` : null;
     body.innerHTML = this.findBody(); this.bindFindBody(body);
-    if (typing) { const i = body.querySelector("#f_name"); if (i) { i.focus(); i.setSelectionRange(caret, caret); } }
+    const next = again && body.querySelector(again);
+    if (next) { next.focus({ preventScroll: true }); if (caret != null) next.setSelectionRange(caret, caret); }
     if (!bar.innerHTML !== !this.followBar()) { bar.innerHTML = this.followBar(); this.bindFollowBar(bar); } else this.syncFollow();
   }
   syncFollow() { const b = this.shadowRoot.getElementById("f_follow"); if (b) { b.disabled = !this.state.find.ticked.size; b.innerHTML = this.followLabel(); } }
@@ -1087,9 +1090,10 @@ class ArgusPanel extends HTMLElement {
   bindFollowBar(bar) {
     const f = this.state.find, $ = (id) => bar.querySelector("#" + id); if (!$("f_follow")) return;
     $("f_target").addEventListener("input", (e) => { f.target = e.target.value; });
-    bar.querySelectorAll("[data-falert]").forEach((b) => b.addEventListener("click", () => { const p = +b.dataset.falert; f.alert = f.alert === p ? null : p; bar.querySelectorAll("[data-falert]").forEach((x) => x.classList.toggle("on", +x.dataset.falert === f.alert)); }));
+    bar.querySelectorAll("[data-falert]").forEach((b) => b.addEventListener("click", () => { const p = +b.dataset.falert; f.alert = f.alert === p ? null : p; bar.querySelectorAll("[data-falert]").forEach((x) => { const on = +x.dataset.falert === f.alert; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); }));
     $("f_follow").addEventListener("click", () => {
-      const d = { session: f.view.id, shops: [...f.ticked], alert_pct: f.alert };
+      const d = { session: f.view.id, shops: [...f.ticked], alert_pct: f.alert,
+        pages: Object.fromEntries(f.view.shops.filter((x) => f.ticked.has(x.id)).map((x) => [x.id, x.url || ""])) };   // what you saw is what you confirm
       if (f.target.trim()) { d.target_price = +money(f.target.trim()); if (!(d.target_price > 0)) return this.toast(t("Invalid price"), "err"); }
       if (f.name && f.name.trim()) d.name = f.name.trim();
       this.busy($("f_follow"), t("Adding…"), async () => {
@@ -2186,10 +2190,10 @@ class ArgusPanel extends HTMLElement {
     const opt = (list, cur, ph) => `${ph ? `<option value="">${ph}</option>` : ""}${list.map(([v, l]) => `<option value="${esc(v)}" ${String(v) === String(cur) ? "selected" : ""}>${esc(l)}</option>`).join("")}`;
     const cats = Object.entries(o.categories);
     const scopeBox = r.scope.type === "categories"
-      ? `<div class="fbar"><select id="n_theme_add">${opt(cats.filter(([k]) => !r.scope.categories.includes(k)).map(([k, v]) => [k, `${CATEGORY_ICONS[k] || ""} ${t(v)}`]), "", t("Choose a category…"))}</select><button class="btn ghost sm" id="n_theme_btn">${I("plus")} ${t("Add")}</button></div>
+      ? `<div class="fbar"><select id="n_theme_add">${opt(cats.filter(([k]) => !r.scope.categories.includes(k)).map(([k, v]) => [k, t(v)]), "", t("Choose a category…"))}</select><button class="btn ghost sm" id="n_theme_btn">${I("plus")} ${t("Add")}</button></div>
          <div class="chips">${r.scope.categories.map((c) => `<span class="chip on" data-rmtheme="${esc(c)}">${esc(t(o.categories[c] || c))} ${I("x")}</span>`).join("") || `<span class="muted">${t("No category chosen yet.")}</span>`}</div>`
       : r.scope.type === "products"
-      ? `<div class="fbar"><select id="n_set_pick" style="min-width:260px">${opt(Object.entries(o.products).filter(([id]) => !r.scope.products.includes(id)).sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => [id, n.slice(0, 70)]), "", t("Choose a product…"))}</select><button class="btn ghost sm" id="n_set_btn">${I("plus")}</button></div>
+      ? `<div class="fbar"><select id="n_set_pick" style="min-width:260px">${opt(Object.entries(o.products).filter(([id]) => !r.scope.products.includes(id)).sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => [id, n.slice(0, 70)]), "", t("Choose a product…"))}</select><button class="btn ghost sm" id="n_set_btn" aria-label="${t("Add")}" title="${t("Add")}">${I("plus")}</button></div>
          <div class="chips">${r.scope.products.map((id) => `<span class="chip on" data-rmset="${esc(id)}">${esc((o.products[id] || "(" + t("not tracked") + ")").slice(0, 40))} ${I("x")}</span>`).join("") || `<span class="muted">${t("No product chosen yet.")}</span>`}</div>`
       : "";
     const pc = (k, list) => `<select data-param="${k}">${opt(list.map((v) => [v, k !== "min_score" ? `${v}%` : v]), p[k] ?? list[Math.floor(list.length / 2)])}</select>`;
@@ -2209,7 +2213,7 @@ class ArgusPanel extends HTMLElement {
       if (x.type === "tts") body = `<select data-tf="tts">${opt(o.tts.map((n) => [n.entity_id, n.label]), x.tts, t("Speech service…"))}</select><select data-tf="media_player">${opt(o.media_players.map((n) => [n.entity_id, n.label]), x.media_player, t("Speaker…"))}</select>`;
       if (x.type === "persistent") body = `<span class="muted">${t("Appears among the notifications in Home Assistant.")}</span>`;
       if (x.type === "event") body = `<span class="muted">${t("Only the event {event}, for your own automations.", { event: "<code>argus_notification</code>" })}</span>`;
-      return `<div class="tgt" data-ti="${i}"><select data-tf="type">${opt([["mobile", "" + t("Mobile app")], ["email", "" + t("E-mail")], ["notify", "" + t("Notify service (Telegram, Signal, …)")], ["entity", "" + t("Notify entity")], ["persistent", "" + t("Notification in Home Assistant")], ["tts", "" + t("Speech on a speaker")], ["event", "" + t("Event only")]], x.type)}</select>${body}<span style="flex:1"></span><button class="btn ghost sm" data-rmt="${i}">${I("x")}</button></div>`;
+      return `<div class="tgt" data-ti="${i}"><select data-tf="type">${opt([["mobile", "" + t("Mobile app")], ["email", "" + t("E-mail")], ["notify", "" + t("Notify service (Telegram, Signal, …)")], ["entity", "" + t("Notify entity")], ["persistent", "" + t("Notification in Home Assistant")], ["tts", "" + t("Speech on a speaker")], ["event", "" + t("Event only")]], x.type)}</select>${body}<span style="flex:1"></span><button class="btn ghost sm" data-rmt="${i}" aria-label="${t("Remove")}" title="${t("Remove")}">${I("x")}</button></div>`;
     };
     const hours = Array.from({ length: 24 }, (_, h) => [`${String(h).padStart(2, "0")}:00`, `${String(h).padStart(2, "0")}:00`]);
     return `<div data-nf="1"><div class="panel"><h3>${N.idx == null ? I("plus") + " " + t("New rule") : I("pencil") + " " + t("Edit rule")}<span class="hsp"></span><button class="btn ghost sm" id="n_cancel">← ${t("Back")}</button></h3>
@@ -2306,7 +2310,7 @@ class ArgusPanel extends HTMLElement {
         <td>${esc(o.label)}</td><td><span class="lk ${st}">${{ ok: I("check") + " " + t("correct"), confirmed: I("check") + " " + t("approved"), suspect: I("warn") + " " + t("suspicious"), unknown: "? " + t("unknown") }[st]}</span><div class="${st === "suspect" ? "err" : "muted"}" style="font-size:12px;margin-top:3px">${esc(tx(o.link_reason || ""))}</div></td>
         <td style="max-width:280px;font-size:13px">${o.title ? esc(o.title.slice(0, 120)) : `<span class="muted">${o.url ? esc(decodeURIComponent(o.url.replace(/^https?:\/\/(www\.)?/, "")).slice(0, 70)) : ""}</span>`}</td>
         <td class="num">${o.price != null ? EUR(o.price) : o.low != null ? `<span class="muted">${EUR(o.low)}</span>` : "–"}</td>
-        <td style="white-space:nowrap">${o.url ? `<a class="btn ghost sm" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer">${I("ext")}</a> ` : ""}${st !== "confirmed" ? `<button class="btn ghost sm lok" title="${t("Correct")}">${I("check")}</button> ` : ""}<button class="btn ghost sm ledit" title="${t("Edit name, links and prices; fetch per shop")}">${I("pencil")}</button> <button class="btn ghost sm lrm" title="${t("Remove")}">${I("trash")}</button></td></tr>${open ? `<tr class="efix"><td colspan="6">${this.itemEditorHtml(s, rid)}</td></tr>` : ""}`;
+        <td style="white-space:nowrap">${o.url ? `<a class="btn ghost sm" href="${esc(o.url)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(t("Look at the page"))}" title="${esc(t("Look at the page"))}">${I("ext")}</a> ` : ""}${st !== "confirmed" ? `<button class="btn ghost sm lok" title="${t("Correct")}">${I("check")}</button> ` : ""}<button class="btn ghost sm ledit" title="${t("Edit name, links and prices; fetch per shop")}">${I("pencil")}</button> <button class="btn ghost sm lrm" title="${t("Remove")}">${I("trash")}</button></td></tr>${open ? `<tr class="efix"><td colspan="6">${this.itemEditorHtml(s, rid)}</td></tr>` : ""}`;
     }).join("");
     return `<div class="panel"><h3>${t("Link check")}<span class="hsp"></span><button class="btn ghost sm" id="lverify">${I("undo")} ${t("Judge again")}</button></h3>
       <p>${t("Checks whether every shop link points to the same product: the barcode on the page must match, else the title must cover the product's name and model number, and it must not be an accessory (case, cable, spare part…). A far too low price is suspicious too. Suspicious links don't count for prices until you approve them. For a marketplace the title is only known after a price check.")}</p>
@@ -2563,7 +2567,9 @@ class ArgusPanel extends HTMLElement {
       if (accept) await this._hass.callWS({ type: "argus/shop_settings/accept", accept: ok.checked });
       else if (std) { const r = await this._hass.callWS({ type: "argus/shop_settings/standard", accept: ok.checked, country: q("ss_country").value }); this.toast(t("{n} shops added", { n: r.added.length }), "ok"); }
       else { const r = await this._hass.callWS({ type: "argus/shop_settings/import", settings: payload, accept: ok.checked }); this.toast(t("{n} shops imported", { n: r.shops }), "ok"); }
-      this.closeDialog(); await new Promise((res) => setTimeout(res, 1500)); await this.load();
+      this.closeDialog(); await new Promise((res) => setTimeout(res, 1500));
+      this.state.settings = this.state.draft = null;         // the shops changed: Settings must not save the old list back
+      await this.load();
     });
   }
   vBackup() {

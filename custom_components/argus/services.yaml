@@ -71,4 +71,5 @@ report_price:
         select:
           options: [userscript, relay]
     gtins: {selector: {object: {}}}
+    currency: {default: EUR, selector: {select: {options: [EUR, GBP]}}}
 send_digest: {}

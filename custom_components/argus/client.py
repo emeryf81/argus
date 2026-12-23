@@ -336,13 +336,16 @@ class Fetcher:
             if not ready():      # withdrawn while waiting for this site's turn
                 raise NotReady(T("no shop settings imported (or their terms not accepted): nothing is fetched"))
             try:
-                return await self._request(retailer, url, referer=origin)
+                status, page = await self._request(retailer, url, referer=origin)
             finally:
                 self.last_request[site] = time.time()
                 if search:
                     self.last_search[site] = time.time()
         finally:
             lock.release()
+        if "GBP" in (page or "") or "£" in (page or ""):      # a shop ARGUS found itself can turn out to sell in pounds
+            await self._ensure_rates()
+        return status, page
 
     async def _ensure_rates(self) -> None:
         """The daily exchange rates of the European Central Bank, for shops that don't sell in euros. Once a day."""

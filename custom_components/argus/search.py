@@ -33,7 +33,7 @@ from .models import gtin_key, normalize_gtin, product_id
 from .parsers import (COLORS, TITLE_DOUBT, TITLE_OK, _fold, _has_digit, accessory_word, clean_title, guess_category,
                       is_marketplace, is_search_url, normalize_url, product_code_url, product_identity, retailer_from_url,
                       slug_title, title_score, tokens, url_key)
-from .shops import (CATEGORY_OF, STATE, active_finders, auto_shop_id, domain_of, main_country, reader_of, ready,
+from .shops import (CATEGORY_OF, MAX_AUTO_SHOPS, STATE, active_finders, auto_shop_id, domain_of, main_country, reader_of, ready,
                     region_of, search_address, shop_names, shops_for_category)
 
 _LOGGER = logging.getLogger(__name__)
@@ -51,8 +51,15 @@ AMAZONS = ("amazon.com.be", "amazon.nl", "amazon.de", "amazon.fr", "amazon.it", 
 
 
 # ------------------------------------------------------------------ grouping
+# "PS5" is not "PS5 Slim", and without "1TB" in both titles nobody knows it is the 1 TB one. Other numbers only one title
+# has (an article code, 30 h of battery) say nothing.
+SIZE_RE = re.compile(r"\b(\d+(?:[.,]\d+)?)\s?(tb|gb|ml|cl|kg)\b", re.I)
+VARIANTS = {"slim", "pro", "max", "mini", "ultra", "lite", "plus"}
+
+
 def _marks(title: str) -> tuple[set[str], set[str], set[str]]:
     """(words, words with a digit, colours) of a title."""
+    title = SIZE_RE.sub(r"\1\2", title)            # 128 GB = 128GB
     words = set(tokens(title))
     return words, {w for w in words if _has_digit(w)}, {w for w in re.findall(r"[a-z]+", _fold(title)) if w in COLORS}
 
@@ -68,6 +75,10 @@ def _color_ids(colors: set[str]) -> set[int | str]:
     return {next((n for n, g in enumerate(COLOR_GROUPS) if c in g), c) for c in colors}
 
 
+def _variant(title: str) -> set[str]:
+    return {f"{n.replace(',', '.')}{unit}".lower() for n, unit in SIZE_RE.findall(title)} | VARIANTS & set(tokens(title))
+
+
 def same_item(a: str, b: str) -> bool:
     """Two result titles for one and the same product? Another colour, size or model number is another item."""
     wa, da, ca = _marks(a)
@@ -76,7 +87,7 @@ def same_item(a: str, b: str) -> bool:
         return False
     if ca and cb and not _color_ids(ca) & _color_ids(cb):
         return False
-    if da - db and db - da:
+    if da - db and db - da or _variant(a) != _variant(b):
         return False
     small, big = (wa, wb) if len(wa) <= len(wb) else (wb, wa)
     cover = len(small & big) / len(small)
@@ -144,6 +155,7 @@ class Session:
         self.product: dict[str, Any] | None = None
         self.rows: dict[str, dict[str, Any]] = {}
         self.new_shops: dict[str, dict[str, Any]] = {}
+        self.wrong: set[str] = set()              # pages that turned out to be another product
         self.source_url: str | None = None
         self.source_shop: str | None = None
         self.task: asyncio.Task | None = None
@@ -242,7 +254,7 @@ class SearchDesk:
         it = next((i for i in s.items if i["id"] == item), None)
         if not it:
             raise LocalizedError("This search is over: search again.")
-        s.stage, s.rows, s.new_shops = "shops", {}, {}
+        s.stage, s.rows, s.new_shops, s.wrong = "shops", {}, {}, set()
         for src in s.sources.values():            # you have what you were looking for: the rest is stopped
             if src["state"] == "busy":
                 src["state"] = "none"
@@ -469,6 +481,8 @@ class SearchDesk:
         if verdict in ("ok", "maybe"):
             self._found(s, rid, url, info.get("title"), info.get("price"), info.get("gtins") or [], sure=verdict == "ok", how=how,
                         foreign=info.get("foreign"))
+        elif verdict == "no" and info.get("title") and self._other(s.product, info):
+            s.wrong.add(url)
         if verdict == "ok":
             p = s.product
             if not p["ean"]:
@@ -518,18 +532,21 @@ class SearchDesk:
                 if good(o) and (rid := self._new_shop(s, o["domain"], o.get("seller"), o.get("css") or o.get("finder"))) and rid not in s.rows:
                     self._add_row(s, rid)
                     hints[rid] = o["url"]
-                    by_name.setdefault(rid, {"price": o["price"], "via": o.get("css") or o.get("finder"), "title": o.get("title")})
+                    by_name.setdefault(rid, {"price": o["price"], "via": o.get("css") or o.get("finder"), "title": o.get("title"), "url": o["url"]})
                     fresh.append(rid)
             for rid, items in by_shop.items():
                 if (o := next((i for i in items if good(i)), None)):
-                    by_name.setdefault(rid, {"price": o["price"], "via": o.get("css") or o.get("finder"), "title": o.get("title")})
+                    by_name.setdefault(rid, {"price": o["price"], "via": o.get("css") or o.get("finder"), "title": o.get("title"), "url": o.get("url")})
             await asyncio.gather(*(one(r) for r in fresh))
 
         await asyncio.gather(comparison(), *(one(r) for r in todo))
         for rid, o in by_name.items():            # the shop's page can't be read, but a comparison site knows its price
             row = s.rows.get(rid)
+            url = hints.get(rid) if row and row["new"] else None
+            if s.wrong & {url, o["url"]}:
+                continue                          # its page could be read, and it is another product
             if row and row["state"] not in ("found", "maybe") and o["price"]:
-                self._found(s, rid, hints.get(rid) if s.rows[rid]["new"] else None, o.get("title"), o["price"], [], sure=False, how="agg", via=o["via"])
+                self._found(s, rid, url, o.get("title"), o["price"], [], sure=False, how="agg", via=o["via"])
 
     def _google_offers(self, s: Session, offers: list[dict[str, Any]], hints: dict[str, str]) -> dict[str, dict[str, Any]]:
         """Shops in Google Shopping: a page to check where there is an address, else a price by the shop's name."""
@@ -547,7 +564,7 @@ class SearchDesk:
             if o["link"] and not (rid in RETAILERS and retailer_from_url(o["link"]) != rid):
                 hints.setdefault(rid, o["link"])
             if o["price"] and (rid not in out or o["price"] < out[rid]["price"]):
-                out[rid] = {"price": o["price"], "via": o["via"], "title": o["title"]}
+                out[rid] = {"price": o["price"], "via": o["via"], "title": o["title"], "url": o["link"]}
         return out
 
     async def _ask(self, s: Session, rid: str, hint: str | None, amazons: list[str]) -> None:
@@ -592,8 +609,9 @@ class SearchDesk:
 
     # ---------------------------------------------------------------- step 3: follow
     async def follow(self, sid: str, ticked: list[str], *, target_price: float | None = None, alert_pct: int | None = None,
-                     name: str | None = None) -> dict[str, Any]:
-        """Watch the item at the shops you ticked."""
+                     name: str | None = None, pages: dict[str, str] | None = None) -> dict[str, Any]:
+        """Watch the item at the shops you ticked. pages: the address you saw at each shop; a page that changed since is
+        not confirmed by your tick, but asked."""
         s, coord = self.get(sid), self.coord
         if not s.product:
             raise LocalizedError("First pick an item.")
@@ -601,6 +619,9 @@ class SearchDesk:
         if not ticked:
             raise LocalizedError("Tick at least one shop.")
         p, rows = s.product, s.rows
+        auto = coord.store.get("auto_shops") or {}
+        if len(auto) + len([r for r in ticked if r not in RETAILERS and r not in auto and rows[r]["state"] in ("found", "maybe")]) > MAX_AUTO_SHOPS:
+            raise LocalizedError("ARGUS can watch at most {n} shops it found itself. Untick the new shops.", n=MAX_AUTO_SHOPS)
         if s.task and not s.task.done():
             s.task.cancel()                       # you have seen enough
             s.busy = False
@@ -618,19 +639,20 @@ class SearchDesk:
         if s.source_url and not prod.get("source_url"):
             prod["source_url"], prod["source_shop"] = s.source_url, s.source_shop
         prod["declined"] = sorted((set(prod.get("declined") or []) | set(rows)) - set(ticked) - old_shops)
-        finds = []
+        finds, asked = [], []
         for rid in ticked:
             row = rows[rid]
             if row["state"] not in ("found", "maybe") or (coord.store["offers"].get(pid, {}).get(rid) or {}).get("url"):
                 continue
+            changed = pages is not None and pages.get(rid, "") != (row["url"] or "")
             key = url_key(rid, row["url"]) if row["url"] else f"#{rid}|{row['via']}"
             rejected = coord.store.setdefault("rejected", {}).get(pid) or []
-            if key in rejected:
+            if key in rejected and not changed:
                 rejected.remove(key)              # you tick it now: an earlier no is taken back
             coord.store.setdefault("candidates", {}).setdefault(pid, {}).pop(rid, None)
             coord._add_candidate(pid, rid, {"url": row["url"], "how": row["how"], "via": row["via"], "sure": row["sure"], "title": row["title"],
                                             "price": row["price"], "gtins": row["gtins"], "new_shop": s.new_shops.get(rid) if rid not in RETAILERS else None})
-            finds.append(rid)
+            (asked if changed else finds).append(rid)
             if rid in (coord.store.get("auto_off") or []):
                 coord.store["auto_off"].remove(rid)
         if finds:
@@ -639,8 +661,8 @@ class SearchDesk:
         prod["shops"] = [r for r in RETAILERS if r in set(known) | old_shops]
         prod["identified"] = prod["discovered"] = time.time()
         missing = [r for r in known if not (coord.store["offers"].get(pid, {}).get(r) or {}).get("url") and r not in finds]
-        if missing:
+        if set(missing) - set(asked):
             coord.queue_first_check(pid)          # ticked, but no page yet: searched further, more thoroughly
         coord.push_update()
         self.cancel(sid)
-        return {"id": pid, "name": prod["name"], "existing": bool(had), "followed": len(finds) + len([r for r in known if r not in finds]), "searching": len(missing), "price": res.get("price")}
+        return {"id": pid, "name": prod["name"], "existing": bool(had), "followed": len(finds) + len({*known, *asked} - set(finds)), "searching": len({*missing, *asked}), "price": res.get("price")}
