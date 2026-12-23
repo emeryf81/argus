@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ARGUS",
-        "description": "De meeste instellingen staan ook in het paneel: Beheer → Instellingen.",
+        "description": "De meeste instellingen staan ook in het paneel: Meer → Instellingen.",
         "data": {
           "discount_threshold": "Kortingsdrempel",
           "retailers": "Winkels",

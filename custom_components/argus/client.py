@@ -351,7 +351,7 @@ class Fetcher:
     async def ensure_rates(self) -> None:
         """The daily exchange rates of the European Central Bank, for shops that don't sell in euros. Once a day."""
         async with self._rates_lock:              # a lookup that is already running: wait for its answer
-            if not rates_due():
+            if not rates_due() or not ready():    # no website at all before the terms are accepted
                 return
             from homeassistant.helpers.aiohttp_client import async_get_clientsession
 

@@ -1,7 +1,7 @@
 {
  "format": "argus-shop-settings",
  "version": 1,
- "notice": "EXAMPLE ONLY. The search addresses are best guesses and are NOT checked against the live sites: test each shop under Manage → Parser lab and correct the address under Manage → Shops & jobs where it does not work. You decide yourself which websites your Home Assistant contacts and you are responsible for respecting their terms of use, robots.txt and the law that applies to you.",
+ "notice": "EXAMPLE ONLY. The search addresses are best guesses and are NOT checked against the live sites: test each shop under More → Parser lab and correct the address under More → Settings where it does not work. You decide yourself which websites your Home Assistant contacts and you are responsible for respecting their terms of use, robots.txt and the law that applies to you.",
  "shops": [
   {
    "id": "amazon_be",

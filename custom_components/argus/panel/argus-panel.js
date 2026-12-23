@@ -1095,7 +1095,7 @@ class ArgusPanel extends HTMLElement {
     $("f_target").addEventListener("input", (e) => { f.target = e.target.value; });
     bar.querySelectorAll("[data-falert]").forEach((b) => b.addEventListener("click", () => { const p = +b.dataset.falert; f.alert = f.alert === p ? null : p; bar.querySelectorAll("[data-falert]").forEach((x) => { const on = +x.dataset.falert === f.alert; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); }));
     $("f_follow").addEventListener("click", () => {
-      const d = { session: f.view.id, shops: [...f.ticked], alert_pct: f.alert,
+      const d = { session: f.view.id, item: (f.view.product || {}).id || "", shops: [...f.ticked], alert_pct: f.alert,
         pages: Object.fromEntries(f.view.shops.filter((x) => f.ticked.has(x.id)).map((x) => [x.id, f.seen[x.id] || (x.sure ? this.offerKey(x) : "")])) };   // ticked before its page was found: only a sure page is confirmed
       if (f.target.trim()) { d.target_price = +money(f.target.trim()); if (!(d.target_price > 0)) return this.toast(t("Invalid price"), "err"); }
       if (f.name && f.name.trim()) d.name = f.name.trim();

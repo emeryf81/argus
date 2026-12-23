@@ -19,6 +19,9 @@ for m in re.finditer(r'\bt\(\s*' + STR, js): add(json.loads('"' + m.group(1) + '
 # t(cond ? "a" : "b")
 for m in re.finditer(r'\bt\(\s*[^"()]*?\?\s*' + STR + r'\s*:\s*' + STR, js):
     add(json.loads('"' + m.group(1) + '"')); add(json.loads('"' + m.group(2) + '"'))
+# t(list.some((x) => x.a === "b") ? "a" : "b"): a condition with brackets of its own
+for m in re.finditer(r'\bt\([\w.]+\((?:[^()\n]|\([^()\n]*\))*\)\s*\?\s*' + STR + r'\s*:\s*' + STR, js):
+    add(json.loads('"' + m.group(1) + '"')); add(json.loads('"' + m.group(2) + '"'))
 # SECTIONS + label tables translated at render time
 sec = js[js.index("const SECTIONS = {"):js.index("class ArgusPanel")]
 for m in re.finditer(r'(?:label|hint): ' + STR, sec): add(m.group(1))

@@ -325,7 +325,8 @@ class SearchDesk:
             from .parsers import parse_page
 
             parsed = parse_page(rid, page)            # the search jumped straight to the only result
-            if parsed.title and title_score(query, None, parsed.title)[0] >= TITLE_DOUBT:
+            score, missing = title_score(query, None, parsed.title) if parsed.title else (0, True)
+            if score >= TITLE_DOUBT and not missing and not accessory_word(parsed.title, query):
                 items = [{"title": clean_title(parsed.title), "url": final, "image": parsed.image, "price": parsed.price, "score": 1.0}]
         return [{**i, "retailer": rid} for i in items], None
 
@@ -374,11 +375,16 @@ class SearchDesk:
         s.stage, s.source_url, s.source_shop = "shops", url, rid
         parsed, error = await self.coord._read_page(rid, url, html)
         ident = product_identity(parsed, url) if parsed else {"name": clean_title(slug_title(url).title())}
+        typed = str(details.get("ean") or "").strip()
+        wrong = bool(typed) and not normalize_gtin(typed)
         for key in ("name", "brand", "mpn", "sku", "ean"):       # what you filled in wins over what the page says
             if (val := str(details.get(key) or "").strip()[:160]):
                 ident[key] = normalize_gtin(val) if key == "ean" else val
         s.product = {"id": s.id, "title": ident.get("name"), **{k: ident.get(k) for k in ("name", "brand", "ean", "mpn", "sku", "image", "price")},
                      "category": ident.get("category") or self._shop_category(rid) or guess_category(ident.get("name")) or DEFAULT_CATEGORY}
+        if wrong:
+            s.needs_details, s.error = True, T("The barcode (EAN/ISBN) is not valid.")
+            return
         if error and not (details.get("name") or details.get("ean")):
             s.needs_details = True                # the shop doesn't let us read the page: you know what it is
             s.error = error
@@ -402,7 +408,10 @@ class SearchDesk:
         name = ident.get("name") or (google[0]["title"] if google else None)
         s.sources["ean"].update(state="ok" if name else "none", n=1 if name else 0)
         if not name:
-            s.error = T("No shop or comparison site knows this barcode. Search by name instead.")
+            for x in res:
+                if isinstance(x, Exception) and not isinstance(x, LocalizedError):
+                    _LOGGER.warning("barcode search failed", exc_info=x)
+            s.error = next((str(x) for x in res if isinstance(x, LocalizedError)), None) or T("No shop or comparison site knows this barcode. Search by name instead.")
             return
         s.stage = "shops"
         s.product = {"id": s.id, "title": name, "name": clean_title(name), "brand": ident.get("brand"), "ean": ean, "mpn": ident.get("mpn"),
@@ -422,12 +431,13 @@ class SearchDesk:
         """Get to know the picked item (barcode, brand, model number) from a page or two, then ask every shop."""
         self._rows(s)
         done: set[str] = set()
-        for link in it["links"][:3]:
+        links = [x for x in it["links"] if x["retailer"] in self.coord.retailers]       # not a shop you switched off
+        for link in links[:3]:
             if await self._check(s, link["retailer"], link["url"], "name") in ("ok", "maybe"):
                 done.add(link["retailer"])
             if s.product["ean"]:
                 break
-        await self._find_shops(s, done, it, {x["retailer"]: x["url"] for x in it["links"]})
+        await self._find_shops(s, done, it, {x["retailer"]: x["url"] for x in links})
 
     @staticmethod
     def _shop_category(rid: str) -> str | None:
@@ -614,12 +624,14 @@ class SearchDesk:
 
     # ---------------------------------------------------------------- step 3: follow
     async def follow(self, sid: str, ticked: list[str], *, target_price: float | None = None, alert_pct: int | None = None,
-                     name: str | None = None, pages: dict[str, str] | None = None) -> dict[str, Any]:
-        """Watch the item at the shops you ticked. pages: what you ticked at each shop (its address, or #service
+                     name: str | None = None, pages: dict[str, str] | None = None, item: str | None = None) -> dict[str, Any]:
+        """Watch the item at the shops you ticked. item: the id of the item on your screen. pages: what you ticked at each shop (its address, or #service
         for a price of a comparison service); what changed since is not confirmed by your tick, but asked."""
         s, coord = self.get(sid), self.coord
         if not s.product:
             raise LocalizedError("First pick an item.")
+        if item and item != s.product["id"]:      # another item was picked meanwhile: your ticks were not for this one
+            raise LocalizedError("Another item was picked meanwhile: check the shops again.")
         ticked = [r for r in dict.fromkeys(ticked) if r in s.rows]
         if not ticked:
             raise LocalizedError("Tick at least one shop.")
@@ -627,9 +639,6 @@ class SearchDesk:
         auto = coord.store.get("auto_shops") or {}
         if len(auto) + len([r for r in ticked if r not in RETAILERS and r not in auto and rows[r]["state"] in ("found", "maybe")]) > MAX_AUTO_SHOPS:
             raise LocalizedError("ARGUS can watch at most {n} shops it found itself. No new ones can be added.", n=MAX_AUTO_SHOPS)
-        if s.task and not s.task.done():
-            s.task.cancel()                       # you have seen enough
-            s.busy = False
         first = next((rows[r]["url"] for r in ticked if rows[r]["url"]), None)
         pid = product_id(p.get("ean"), s.source_url or first or p["name"])
         had = {**coord.store["products"][pid]} if pid in coord.store["products"] else None
@@ -637,14 +646,19 @@ class SearchDesk:
         res = await coord.add_product(None, name=(name or p["name"] or p.get("title") or "")[:160], ean=p.get("ean"), brand=p.get("brand"),
                                       mpn=p.get("mpn"), sku=p.get("sku"), category=p["category"] if p["category"] in CATEGORIES else None,
                                       image=p.get("image"), target_price=target_price, alert_pct=alert_pct, discover=False, pid=pid)
+        if s.task and not s.task.done():
+            s.task.cancel()                       # you have seen enough
+            s.busy = False
         prod = coord.store["products"][pid]
         if had:                                   # followed again: what you fill in now counts
             if target_price:
                 prod["target_price"] = target_price
+            if name and name.strip():
+                prod["name"] = " ".join(name.split())[:160]
         if s.source_url and not prod.get("source_url"):
             prod["source_url"], prod["source_shop"] = s.source_url, s.source_shop
         prod["declined"] = sorted((set(prod.get("declined") or []) | set(rows)) - set(ticked) - old_shops)
-        finds, asked = [], []
+        finds, asked, refused = [], [], set()
         for rid in ticked:
             row = rows[rid]
             if row["state"] not in ("found", "maybe") or (coord.store["offers"].get(pid, {}).get(rid) or {}).get("url"):
@@ -655,20 +669,23 @@ class SearchDesk:
             if key in rejected and not changed:
                 rejected.remove(key)              # you tick it now: an earlier no is taken back
             coord.store.setdefault("candidates", {}).setdefault(pid, {}).pop(rid, None)
-            coord._add_candidate(pid, rid, {"url": row["url"], "how": row["how"], "via": row["via"], "sure": row["sure"], "title": row["title"],
-                                            "price": row["price"], "gtins": row["gtins"], "new_shop": s.new_shops.get(rid) if rid not in RETAILERS else None})
+            added = coord._add_candidate(pid, rid, {"url": row["url"], "how": row["how"], "via": row["via"], "sure": row["sure"], "title": row["title"],
+                                                    "price": row["price"], "gtins": row["gtins"], "new_shop": s.new_shops.get(rid) if rid not in RETAILERS else None})
+            if not added:                         # it changed into a page you turned down before: the shop is searched further
+                refused.add(rid)
             (asked if changed else finds).append(rid)
             if rid in (coord.store.get("auto_off") or []):
                 coord.store["auto_off"].remove(rid)
         if finds:
             coord.answer_candidate(pid, finds, True, source="add", refresh=[r for r in finds if not rows[r]["price"]])
         known = [r for r in ticked if r in RETAILERS]
-        # with the new shops that wait for your answer: without them the list could be empty, and that means every shop
-        prod["shops"] = [r for r in RETAILERS if r in set(known) | old_shops] + sorted((set(asked) | old_shops) - set(RETAILERS))
+        # with the new shops that aren't registered (they wait for your answer, or have no page): without them the list
+        # could be empty, and that means every shop
+        prod["shops"] = [r for r in RETAILERS if r in set(known) | old_shops] + sorted((set(ticked) | old_shops) - set(RETAILERS))
         prod["identified"] = prod["discovered"] = time.time()
-        missing = [r for r in known if not (coord.store["offers"].get(pid, {}).get(r) or {}).get("url") and r not in finds]
-        if set(missing) - set(asked):
+        missing = [r for r in known if not (coord.store["offers"].get(pid, {}).get(r) or {}).get("url")]
+        if set(missing) - (set(asked) - refused):
             coord.queue_first_check(pid)          # ticked, but no page yet: searched further, more thoroughly
         coord.push_update()
         self.cancel(sid)
-        return {"id": pid, "name": prod["name"], "existing": bool(had), "followed": len(finds) + len({*known, *asked} - set(finds)), "searching": len({*missing, *asked}), "price": res.get("price")}
+        return {"id": pid, "name": prod["name"], "existing": bool(had), "followed": len(finds) + len({*known, *asked} - set(finds)), "searching": len({*missing, *asked} - {r for r in refused if r not in RETAILERS}), "price": res.get("price")}

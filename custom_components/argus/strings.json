@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "ARGUS",
-        "description": "Most settings are also in the panel: Manage → Settings.",
+        "description": "Most settings are also in the panel: More → Settings.",
         "data": {
           "discount_threshold": "Discount threshold",
           "retailers": "Shops",

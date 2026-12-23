@@ -146,12 +146,12 @@ def _both_countries(data: dict[str, Any]) -> dict[str, Any]:
         if not isinstance(data.get(part), list):
             continue
         have = {_domain(x.get("domain")) for x in out[part] if isinstance(x, dict)}
-        ids = {x.get("id") for x in out[part] if isinstance(x, dict)}
-        taken = ids | {x.get("id") for x in dutch[part] if isinstance(x, dict)}
+        ids = {str(x.get("id") or "").strip() for x in out[part] if isinstance(x, dict)}
+        taken = ids | {str(x.get("id") or "").strip() for x in dutch[part] if isinstance(x, dict)}
         for item in dutch[part]:
             if not isinstance(item, dict) or _domain(item.get("domain")) in have:
                 continue
-            rid = str(item.get("id") or "")
+            rid = str(item.get("id") or "").strip()
             if rid in ids:
                 stem = rid.removesuffix("_be")
                 rid, n = f"{stem[:37]}_nl", 1             # at most 40 characters, and not the id of another entry

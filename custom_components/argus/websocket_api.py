@@ -161,7 +161,7 @@ async def ws_search(hass, connection, msg):
         if action == "follow":
             connection.send_result(msg["id"], await desk.follow(sid, msg["shops"], target_price=msg.get("target_price"),
                                                                 alert_pct=msg.get("alert_pct"), name=msg["name"].strip() or None,
-                                                                pages=msg["pages"]))
+                                                                pages=msg["pages"], item=msg["item"] or None))
             return
         if action == "cancel":
             desk.cancel(sid)
@@ -199,7 +199,7 @@ async def ws_shop_settings_standard(hass, connection, msg):
         return
     old, country = options.get(CONF_SHOP_PROFILE), msg.get("country") or options.get("country") or "benl"
     try:
-        profile, added = merge_starter(old, starter)
+        profile, _names = merge_starter(old, starter)
         profile = validate_settings(profile)
         had = {f["id"] for f in validate_settings(old, options.get("country") or DEFAULT_COUNTRY).get("finders", [])} if old else set()
         new_finders = [f["id"] for f in validate_settings(profile, country).get("finders", []) if f["id"] not in had]
@@ -211,6 +211,8 @@ async def ws_shop_settings_standard(hass, connection, msg):
     options[CONF_SHOP_PROFILE] = profile
     options["country"] = country
     options[CONF_LEGAL] = {"accepted": time.time(), "version": LEGAL_VERSION, "user": connection.user.id if connection.user else None}
+    had_shops = {x.get("id") for x in (old or {}).get("shops") or [] if isinstance(x, dict)}
+    added = [x["name"] for x in profile["shops"] if x["id"] not in had_shops]                  # not the comparison sites
     coord.log("info", "settings", T("Standard shops added: {n}; terms accepted", n=len(added)), source="panel")
     coord._save()
     hass.config_entries.async_update_entry(coord.entry, options=options)
@@ -907,7 +909,7 @@ class RelayView(HomeAssistantView):
                 continue
             try:
                 if item.get("price"):
-                    await coord.rates_for(item.get("currency"))
+                    await coord.rates_for(item.get("currency"), item.get("product"), item.get("retailer"), item.get("url"))
                 res = coord.relay_result(item)
                 if isinstance(res, dict):
                     out["follow"].append(res)

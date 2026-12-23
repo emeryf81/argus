@@ -357,8 +357,9 @@ def buybox(page: str) -> tuple[float | None, str | None]:
                 r'"priceToPay"\s*:\s*\{[^{}]*?"(?:amount|price)"\s*:\s*"?([\d.]+)',
                 r'"desktop_buybox_group_1"\s*:\s*\[\s*\{[^\]]*?"priceAmount"\s*:\s*([\d.]+)'):
         m = re.search(pat, page)
-        if m and (p := parse_price(float(m.group(1)))):        # a bare amount: the code next to it, else what is shown
-            code = re.search(r'(?:currencyCode|currencySymbol|currency)[\]"]*\s*(?::|value=)\s*"([^"]{1,8})"', page[m.start(): m.end() + 300])
+        if m and (p := parse_price(float(m.group(1)))):        # a bare amount: its own currency field, the code next to it, else what is shown
+            own = re.search(r'name="items\[0\.base\]\[customerVisiblePrice\]\[currencyCode\]"\s+value="([^"]{1,8})"', page) if "customerVisiblePrice" in m.group(0) else None
+            code = own or re.search(r'(?:currencyCode|currencySymbol|currency)[\]"]*\s*(?::|value=)\s*"([^"]{1,8})"', page[m.start(): m.end() + 300])
             return p, _currency(code.group(1)) if code and _currency(code.group(1)) else _shown_currency(page)
     for bid in BUYBOX_IDS:
         i = page.find(f'id="{bid}"')
@@ -378,6 +379,37 @@ def buybox(page: str) -> tuple[float | None, str | None]:
     return None, None
 
 
+def _json_currency(page: str, pos: int) -> str | None:
+    """The currency in the JSON object around this position, else in the objects around that one; never one of another
+    product next to it."""
+    start = end = pos
+    for _ in range(3):
+        depth, lo = 0, max(0, start - 20000)
+        while (start := start - 1) >= lo and not (page[start] == "{" and depth == 0):
+            depth += {"}": 1, "{": -1}.get(page[start], 0)
+        depth, hi = 0, min(len(page), end + 20000)
+        while end < hi and not (page[end] == "}" and depth == 0):
+            depth += {"{": 1, "}": -1}.get(page[end], 0)
+            end += 1
+        if start < lo or end >= hi:
+            return None
+        body = page[start + 1: end]
+        while (flat := re.sub(r"\{[^{}]*\}", "", body)) != body:         # what belongs to an object inside it doesn't count
+            body = flat
+        if (m := re.search(r'"(?:priceCurrency|currency|currencyCode)"\s*:\s*"(\w{3})"', body)):
+            return _currency(m.group(1))
+        end += 1
+    return None
+
+
+def _near_currency(page: str, pos: int) -> str | None:
+    """The itemprop="priceCurrency" closest to a price in the HTML."""
+    lo = max(0, pos - 300)
+    near = [(abs(lo + m.start() - pos), m.group(1) or m.group(2)) for m in re.finditer(
+        r'itemprop="priceCurrency"[^>]*content="(\w{3})"|content="(\w{3})"[^>]*itemprop="priceCurrency"', page[lo: pos + 300])]
+    return _currency(min(near)[1]) if near else None
+
+
 def parse_retail(page: str) -> Parsed:
     if "Access Denied" in page[:2000]:
         return Parsed(None, blocked=True)
@@ -390,9 +422,9 @@ def parse_retail(page: str) -> Parsed:
     ):
         m = re.search(pattern, page)
         if m and (price := parse_price(m.group(1))):
-            code = re.search(r'"(?:priceCurrency|currency|currencyCode)"\s*:\s*"(\w{3})"', page[max(0, m.start() - 200): m.end() + 200])
+            cur = _near_currency(page, m.start(1)) if pattern.startswith("itemprop") else _json_currency(page, m.start(1))
             return Parsed(price, _meta(page, "og:title") or _title(page), _meta(page, "og:image"),
-                          currency=_currency(code.group(1)) if code else _meta_currency(page))
+                          currency=cur or _meta_currency(page))
     return Parsed(parse_price(_meta(page, "product:price:amount", "og:price:amount")),
                   _meta(page, "og:title") or _title(page), _meta(page, "og:image"), currency=_meta_currency(page))
 
@@ -417,11 +449,11 @@ def is_marketplace(retailer: str) -> bool:
 
 
 def page_currency(retailer: str, page: str, parsed: Parsed) -> str:
-    """What the price of a page is in: what that price itself says; else pounds when the page knows nothing else (a
-    British shop found through a comparison site); else the currency of the shop."""
+    """What the price of a page is in: what that price itself says; else the currency of the shop. Of a shop ARGUS found
+    itself, or one you added, nobody said the currency: pounds when its page knows nothing else."""
     if parsed.currency:
         return parsed.currency
-    if set(re.findall(r'"priceCurrency"\s*:\s*"([A-Za-z]{3})"', page)) == {"GBP"}:
+    if retailer.startswith(("a_", "c_")) and set(re.findall(r'"priceCurrency"\s*:\s*"([A-Za-z]{3})"', page)) == {"GBP"}:
         return "GBP"
     return currency_of(retailer)
 

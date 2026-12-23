@@ -90,6 +90,7 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self.hass.async_create_task(self.notifier.on_shop_paused(rid, hours))
         self.fetcher.on_pause = _paused
         self.fetcher.on_rates = self._save
+        self.closed = False
         self.fetcher.abort = lambda: self._cancel and self.job_running     # 'Stop' also ends a wait for a site
         self._manual: dict[str, float] = {}
         self._standard: list[str] = []
@@ -207,11 +208,14 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             self._track_errors()
         except Exception:  # noqa: BLE001 - statistics must never stop a save
             _LOGGER.exception("error statistics failed")
+        if self.closed:                          # a newer one has taken over: its data stays
+            return
         self.store["rates"] = {"ts": RATE_STATE["ts"], "rates": {k: v for k, v in RATES.items() if k != "EUR"}}
         self.store["cooldowns"] = {"until": dict(self.fetcher.blocked_until), "blocks": dict(self.fetcher.blocks)}
         self._store.async_delay_save(lambda: self.store, 5)
 
     async def async_shutdown(self) -> None:
+        self.closed = True
         self.search.close()
         self.stop_spread()
         self._cancel = True
@@ -1101,6 +1105,8 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
     def relay_result(self, item: dict[str, Any]) -> str | dict[str, Any]:
         """One page fetched by the user's browser: a price (stored like the userscript) or a failure."""
+        if self.closed:
+            raise LocalizedError("ARGUS is restarting: try again.")
         if item.get("kind") == "search":
             return self._relay_search(item)
         url, price, error = item.get("url"), item.get("price"), item.get("error")
@@ -1126,10 +1132,21 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         rl[status] = rl.get(status, 0) + 1
         return status
 
-    async def rates_for(self, currency: Any) -> None:
-        """A price in another currency comes in: make sure its exchange rate is there (looked up once a day)."""
-        if currency and currency != "EUR":
-            await self.fetcher.ensure_rates()
+    async def rates_for(self, currency: Any, product: Any = None, retailer: Any = None, url: Any = None) -> None:
+        """A price in another currency comes in: make sure its exchange rate is there (looked up once a day). The price is
+        refused when ARGUS was reloaded or the link of the shop was changed during that wait."""
+        if not currency or currency == "EUR":
+            return
+
+        def link() -> str | None:
+            rid = retailer or (retailer_from_url(url) if url else None)
+            return (self.store["offers"].get(normalize_product_id(str(product)), {}).get(rid) or {}).get("url") if product and rid else None
+        before = link()
+        await self.fetcher.ensure_rates()
+        if self.closed:
+            raise LocalizedError("ARGUS is restarting: try again.")
+        if link() != before:
+            raise LocalizedError("The link of this shop was changed meanwhile: the price is not used.")
 
     def report_price(self, price: float, *, url: str | None = None, product: str | None = None,
                      retailer: str | None = None, title: str | None = None, via: str | None = None,

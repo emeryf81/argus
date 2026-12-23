@@ -557,3 +557,138 @@ def test_dutch_versions_get_an_id_of_their_own():
         {"id": long, "name": "C", "domain": {"be": "c.be", "nl": "c.nl"}}]), "benl")["shops"]
     ids = {s["domain"]: s["id"] for s in out}
     assert len(ids) == 5 and len(set(ids.values())) == 5 and ids["b.nl"] == "shop_nl" and all(len(i) <= 40 for i in ids.values())
+
+
+def test_the_currency_belongs_to_the_price_itself(rate):
+    other = '{"recommendation":{"currency":"GBP"},'
+    assert parse_page("bol", other + '"product":{"price":{"value":100,"currency":"EUR"}}}').price == 100
+    assert parse_page("bol", other + '"product":{"price":{"value":100}}}').price == 100
+    assert parse_page("bol", '{"product":{"price":{"value":80},"currency":"GBP"}}').price == 100
+    assert parse_page("bol", '<i itemprop="priceCurrency" content="GBP"></i><i itemprop="price" content="80"></i>').price == 100
+    meta = '<meta property="product:price:amount" content="100"><script>{"priceCurrency":"GBP"}</script>'
+    assert parse_page("krefel", meta).price == 100 and parse_page("a_shop_uk", meta).price == 125
+    box = 'name="items[0.base][customerVisiblePrice][%s]" value="%s"'
+    assert parse_page("amazon_uk", f'<input {box % ("currencyCode", "EUR")}><input {box % ("amount", "240.00")}>').price == 240
+    assert parse_page("amazon_uk", f'<input {box % ("amount", "240.00")}><input {box % ("currencyCode", "GBP")}>').price == 300
+
+
+async def test_no_rates_before_the_terms_are_accepted(hass, entry, web, no_rate):  # noqa: F811
+    coord = await setup(hass, entry)
+    ecb = Rates("<Cube currency='GBP' rate='0.8'/>")
+    with patch("homeassistant.helpers.aiohttp_client.async_get_clientsession", return_value=ecb), patch("custom_components.argus.client.ready", return_value=False):
+        await coord.rates_for("GBP")
+    assert ecb.calls == 0
+
+
+async def test_a_report_waits_but_not_for_another_link_or_a_reload(hass, entry, web, rate):  # noqa: F811
+    coord = await setup(hass, entry)
+    pid = (await coord.add_product(None, name="Sony WH-1000XM5", discover=False))["id"]
+    old = "https://www.krefel.be/nl/p/x/1/"
+    offer = coord.store["offers"].setdefault(pid, {}).setdefault("krefel", {"url": old, "history": []})
+
+    async def relink():
+        offer["url"] = "https://www.krefel.be/nl/p/y/2/"
+    with patch.object(coord.fetcher, "ensure_rates", relink), pytest.raises(ValueError, match="changed meanwhile"):
+        await coord.rates_for("GBP", pid, "krefel", old)
+
+    async def reload():
+        await coord.async_shutdown()
+    with patch.object(coord.fetcher, "ensure_rates", reload), pytest.raises(ValueError, match="restarting"):
+        await coord.rates_for("GBP", pid, "krefel", old)
+    with pytest.raises(ValueError, match="restarting"):
+        coord.relay_result({"url": old, "price": 200, "retailer": "krefel", "product": pid})
+    with patch.object(coord._store, "async_delay_save") as save:
+        coord._save()
+        save.assert_not_called()
+
+
+async def test_a_wrong_barcode_keeps_the_details_open(hass, entry, web):  # noqa: F811
+    coord = await setup(hass, entry)
+    v = await done(coord.search.start("https://www.krefel.be/nl/p/sony/1/", details={"ean": "12345678"}))
+    assert v["needs_details"] and "barcode" in v["error"] and not v["shops"]
+
+
+async def test_a_barcode_search_tells_what_went_wrong(hass, entry, web):  # noqa: F811
+    from custom_components.argus.i18n import LocalizedError
+    coord = await setup(hass, entry)
+    hass.config_entries.async_update_entry(entry, options={**entry.options, serpapi.CONF_SERPAPI_KEY: "k" * 64})
+    await hass.async_block_till_done()
+    coord = hass.data[DOMAIN][entry.entry_id]
+    with patch.object(coord.fetcher, "identify", AsyncMock(return_value={})), \
+            patch.object(serpapi, "shopping", AsyncMock(side_effect=LocalizedError("quota used up"))):
+        assert "quota" in (await done(coord.search.start("4006381333931")))["error"]
+
+
+async def test_a_redirect_to_an_accessory_is_no_result(hass, entry, web):  # noqa: F811
+    coord = await setup(hass, entry)
+    f, final = coord.fetcher, "https://www.krefel.be/nl/p/x/1/"
+    for title, n in (("Hoesje voor Sony WH-1000XM5", 0), ("Sony WH-1000XM5 koptelefoon", 1)):
+        with patch.object(f, "get_page", AsyncMock(return_value=(200, page(title, 20.0, ""), None))), patch.dict(f.final_url, {"krefel": final}):
+            assert len((await coord.search._shop("krefel", "sony wh-1000xm5"))[0]) == n
+
+
+async def test_a_switched_off_shop_is_not_asked(hass, entry, web):  # noqa: F811
+    coord = await setup(hass, entry)
+    s = coord.search.start("sony wh-1000xm5")
+    await done(s)
+    it = {**s.items[0], "links": [{"retailer": "krefel", "url": "https://www.krefel.be/nl/p/x/1/"}]}
+    off = [r for r in coord.retailers if r != "krefel"]
+    s.product, s.rows = {"category": "other", "name": "x", "ean": None}, {}
+    with patch.object(type(coord), "retailers", off), patch.object(coord.search, "_check", AsyncMock()) as check, \
+            patch.object(coord.search, "_find_shops", AsyncMock()) as find:
+        await coord.search._from_item(s, it)
+    check.assert_not_called()
+    assert find.await_args.args[3] == {}
+
+
+async def test_follow_edge_cases(hass, entry, web):  # noqa: F811
+    from custom_components.argus.i18n import LocalizedError
+    coord = await setup(hass, entry)
+    first = coord.search.start(EAN)
+    await done(first)
+    with pytest.raises(ValueError, match="Another item"):
+        await coord.search.follow(first.id, ["krefel"], pages={}, item="other")
+    first.task = task = hass.loop.create_task(asyncio.sleep(30))
+    with patch.object(coord, "add_product", AsyncMock(side_effect=LocalizedError("full"))), pytest.raises(ValueError):
+        await coord.search.follow(first.id, ["krefel"], pages={})
+    assert not task.cancelled() and not task.cancelling()                        # the search goes on
+
+    # a price without a page is confirmed, and its page is looked for right away; a new shop that can't be used stays in the list
+    first.rows["krefel"].update(state="maybe", url=None, via="shoparize", price=200.0)
+    with patch.object(coord, "queue_first_check") as queue:
+        res = await coord.search.follow(first.id, ["krefel"], pages={"krefel": "#shoparize"}, item=first.product["id"])
+        queue.assert_called_once()
+    assert res["followed"] == 1 and res["searching"] == 1
+
+    # followed again under another name; the page changed into one you turned down: searched further
+    again = coord.search.start(EAN)
+    await done(again)
+    url = "https://www.vandenborre.be/p/sony"
+    from custom_components.argus.parsers import url_key
+    coord.store.setdefault("rejected", {})[res["id"]] = [url_key("vandenborre", url)]
+    again.rows["vandenborre"].update(state="found", url=url, via=None, price=250.0)
+    with patch.object(coord, "queue_first_check") as queue:
+        await coord.search.follow(again.id, ["vandenborre"], pages={"vandenborre": "x"}, name="  My  headphones ")
+        queue.assert_called_once()
+    assert coord.store["products"][res["id"]]["name"] == "My headphones"
+
+
+async def test_a_new_shop_that_overlaps_another_does_not_open_every_shop(hass, entry, web):  # noqa: F811
+    coord = await setup(hass, entry)
+    s = coord.search.start(EAN)
+    await done(s)
+    s.new_shops["a_sub"] = {"id": "a_sub", "name": "Sub", "domain": "sub.krefel.be", "found_by": None, "country": "be"}
+    url = "https://sub.krefel.be/p/x"
+    coord.search._found(s, "a_sub", url, "Sony WH-1000XM5", 200.0, [], sure=True, how="agg")
+    pid = (await coord.search.follow(s.id, ["a_sub"], pages={"a_sub": url}))["id"]
+    assert coord.store["products"][pid]["shops"] == ["a_sub"] and coord.shops_for(pid) == []
+
+
+def test_ids_with_a_space_still_get_a_dutch_version():
+    out = shops.validate_settings(settings([{"id": "shop_be ", "name": "A", "domain": {"be": "a.be", "nl": "a.nl"}}]), "benl")["shops"]
+    assert [x["id"] for x in out] == ["shop_be", "shop_nl"]
+
+
+def test_labels_behind_a_condition_with_brackets_are_translated():
+    from scripts.i18n_extract import extract
+    assert {"Tick all", "None", "Still looking at:", "Not found here. Tick a shop to let ARGUS keep looking there:"} <= set(extract())
