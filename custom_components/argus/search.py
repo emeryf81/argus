@@ -481,7 +481,7 @@ class SearchDesk:
         if verdict in ("ok", "maybe"):
             self._found(s, rid, url, info.get("title"), info.get("price"), info.get("gtins") or [], sure=verdict == "ok", how=how,
                         foreign=info.get("foreign"))
-        elif verdict == "no" and info.get("title") and self._other(s.product, info):
+        elif verdict == "no" and self._other(s.product, info):
             s.wrong.add(url)
         if verdict == "ok":
             p = s.product
@@ -602,7 +602,11 @@ class SearchDesk:
     def _other(product: dict[str, Any], info: dict[str, Any]) -> bool:
         """Clearly another product: another barcode, an accessory, or without any of the item's model numbers."""
         own, keys = gtin_key(product.get("ean")), {gtin_key(g) for g in info.get("gtins") or []} - {None}
-        if own and keys and own not in keys or accessory_word(info["title"], product["name"]):
+        if own and keys and own not in keys:
+            return True
+        if not info.get("title"):
+            return False
+        if accessory_word(info["title"], product["name"]):
             return True
         want = {w for w in tokens(product["name"]) if _has_digit(w)}
         return bool(want) and not want & set(tokens(info["title"]))
@@ -621,7 +625,7 @@ class SearchDesk:
         p, rows = s.product, s.rows
         auto = coord.store.get("auto_shops") or {}
         if len(auto) + len([r for r in ticked if r not in RETAILERS and r not in auto and rows[r]["state"] in ("found", "maybe")]) > MAX_AUTO_SHOPS:
-            raise LocalizedError("ARGUS can watch at most {n} shops it found itself. Untick the new shops.", n=MAX_AUTO_SHOPS)
+            raise LocalizedError("ARGUS can watch at most {n} shops it found itself. No new ones can be added.", n=MAX_AUTO_SHOPS)
         if s.task and not s.task.done():
             s.task.cancel()                       # you have seen enough
             s.busy = False

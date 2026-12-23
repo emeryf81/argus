@@ -398,7 +398,11 @@ def result_items(page: str, domain: str, query: str, market: bool = False) -> li
         score, missing = title_score(query, None, title)
         if score < TITLE_DOUBT or missing:
             return
-        key = normalize_url(url).replace("/?", "?").rstrip("/").lower() if url else title.lower()     # /item?id=1 is not /item?id=2
+        if url:                                         # /item?id=1 is not /item?id=2, nor is ?id=a ?id=A
+            path, _, query_part = normalize_url(url).partition("?")
+            key = f"{path.rstrip('/').lower()}?{query_part}"
+        else:
+            key = title.lower()
         cur = found.get(key)
         if cur is None:
             found[key] = {"title": title, "url": url, "image": image, "price": price, "score": score, "pos": len(found)}

@@ -11,6 +11,7 @@ from typing import Any
 RATES_URL = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
 RATES_MAX_AGE = 86400
 RATES_RETRY = 1800
+POUNDS_RE = re.compile(r"GBP|£|&pound;|&#163;|&#xa3;", re.I)          # as written in the source of a page
 CURRENCIES = {"EUR": "€", "GBP": "£"}
 RATES: dict[str, float] = {"EUR": 1.0}           # units of the currency per euro
 STATE: dict[str, float] = {"ts": 0.0, "tried": 0.0}

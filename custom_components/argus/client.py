@@ -17,7 +17,7 @@ from .models import gtin_key
 from .parsers import (TITLE_DOUBT, TITLE_OK, Parsed, accessory_word, bot_wall, is_marketplace, is_search_url, parse_page, product_identity,
                       product_match, search_candidates, title_score, url_key, wrong_product)
 from .const import RETAILERS
-from .currency import RATES_URL, currency_of, due as rates_due, parse_rates, set_rates, STATE as RATE_STATE
+from .currency import POUNDS_RE, RATES_URL, currency_of, due as rates_due, parse_rates, set_rates, STATE as RATE_STATE
 from .finders import offers, product_pages
 from .shops import active_finders, shop_names, all_domains, domain_of, finder_address, finder_key, home_of, ready, search_address
 
@@ -343,7 +343,7 @@ class Fetcher:
                     self.last_search[site] = time.time()
         finally:
             lock.release()
-        if "GBP" in (page or "") or "£" in (page or ""):      # a shop ARGUS found itself can turn out to sell in pounds
+        if POUNDS_RE.search(page or ""):                       # a shop ARGUS found itself can turn out to sell in pounds
             await self._ensure_rates()
         return status, page
 

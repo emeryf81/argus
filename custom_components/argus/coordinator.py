@@ -1902,8 +1902,13 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         retailer None: every find of the product; a list: those shops. refresh: the pages to fetch right away (default: all;
         the search page has just read them)."""
         pid = normalize_product_id(pid)
+        from .shops import MAX_AUTO_SHOPS
+
         waiting = (self.store.get("candidates") or {}).get(pid) or {}
         rids = list(waiting) if retailer is None else [retailer] if isinstance(retailer, str) else list(retailer)
+        auto = self.store.get("auto_shops") or {}
+        if yes and (new := [r for r in rids if r not in auto and (waiting.get(r) or {}).get("new_shop")]) and len(auto) + len(new) > MAX_AUTO_SHOPS:
+            raise LocalizedError("ARGUS can watch at most {n} shops it found itself. No new ones can be added.", n=MAX_AUTO_SHOPS)     # the finds keep waiting
         done = 0
         for rid in rids:
             cand = waiting.pop(rid, None)
@@ -1976,7 +1981,11 @@ class ArgusCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return 0
         waiting = (self.store.get("candidates") or {}).get(tok["product"]) or {}
         rids = [rid for rid, key in (tok.get("finds") or {}).items() if (waiting.get(rid) or {}).get("key") == key]
-        return self.answer_candidate(tok["product"], rids, m.group(1) == "YES", source="push") if rids else 0
+        try:
+            return self.answer_candidate(tok["product"], rids, m.group(1) == "YES", source="push") if rids else 0
+        except ValueError as err:
+            self.log("warning", "link", str(err), product=tok["product"], source="push")
+            return 0
 
     @staticmethod
     def via_name(key: str | None) -> str:

@@ -1356,6 +1356,6 @@
 "Accept": "Accepter",
 "Answer in ARGUS": "Répondre dans ARGUS",
 "ARGUS can't tell in which currency this price is. Install the newest userscript in your browser.": "ARGUS ne sait pas dans quelle devise est ce prix. Installez le dernier userscript dans votre navigateur.",
-"ARGUS can watch at most {n} shops it found itself. Untick the new shops.": "ARGUS peut suivre au maximum {n} boutiques trouvées par lui-même. Décochez les nouvelles boutiques.",
+"ARGUS can watch at most {n} shops it found itself. No new ones can be added.": "ARGUS peut suivre au maximum {n} boutiques trouvées par lui-même. Impossible d'en ajouter de nouvelles.",
 "Use these shops": "Utiliser ces boutiques"
 }

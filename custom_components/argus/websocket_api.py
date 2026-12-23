@@ -227,7 +227,11 @@ def ws_candidate(hass, connection, msg):
     if coord is None:
         _not_loaded(connection, msg)
         return
-    n = coord.answer_candidate(msg["product"], msg.get("retailer"), msg["answer"] == "yes")
+    try:
+        n = coord.answer_candidate(msg["product"], msg.get("retailer"), msg["answer"] == "yes")
+    except ValueError as err:
+        connection.send_error(msg["id"], "invalid_format", str(err))
+        return
     connection.send_result(msg["id"], {"answered": n})
 
 

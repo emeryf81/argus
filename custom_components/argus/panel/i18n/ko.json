@@ -1356,6 +1356,6 @@
 "Accept": "동의",
 "Answer in ARGUS": "ARGUS에서 답변",
 "ARGUS can't tell in which currency this price is. Install the newest userscript in your browser.": "이 가격이 어떤 통화인지 알 수 없습니다. 브라우저에 최신 유저스크립트를 설치하세요.",
-"ARGUS can watch at most {n} shops it found itself. Untick the new shops.": "ARGUS가 직접 찾은 상점은 최대 {n}개까지 지켜볼 수 있습니다. 새 상점의 선택을 해제하세요.",
+"ARGUS can watch at most {n} shops it found itself. No new ones can be added.": "ARGUS가 직접 찾은 상점은 최대 {n}개까지 지켜볼 수 있습니다. 새 상점을 더 추가할 수 없습니다.",
 "Use these shops": "이 상점 사용"
 }

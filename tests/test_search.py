@@ -274,12 +274,15 @@ def test_one_sided_variants_are_other_items():
 def test_products_with_the_same_path_stay_apart():
     html = '<a href="/item?id=1&utm_source=x">Sony WH-1000XM5 zwart</a> <a href="/item?id=2">Sony WH-1000XM5 zilver</a> <a href="/item?id=1">Sony WH-1000XM5 zwart</a>'
     assert len(result_items(html, "shop.example", "sony wh-1000xm5")) == 2
+    html = '<a href="/item?id=ABC">Sony WH-1000XM5 zwart</a> <a href="/Item/?id=abc">Sony WH-1000XM5 zilver</a> <a href="/item/?id=abc">Sony WH-1000XM5 zilver</a>'
+    assert len(result_items(html, "shop.example", "sony wh-1000xm5")) == 2
 
 
-async def test_rates_are_fetched_when_a_page_turns_out_to_be_in_pounds(hass, entry, web):  # noqa: F811
+@pytest.mark.parametrize("html", ['"priceCurrency":"GBP"', '"priceCurrency":"gbp"', "<b>&pound;20</b>", "<b>&#163;20</b>"])
+async def test_rates_are_fetched_when_a_page_turns_out_to_be_in_pounds(hass, entry, web, html):  # noqa: F811
     coord = await setup(hass, entry)
     f = coord.fetcher
-    with patch.object(f, "_ensure_rates", AsyncMock()) as rates, patch.object(f, "_request", AsyncMock(return_value=(200, '"priceCurrency":"GBP"'))), \
+    with patch.object(f, "_ensure_rates", AsyncMock()) as rates, patch.object(f, "_request", AsyncMock(return_value=(200, html))), \
             patch.object(f, "_wait_turn", AsyncMock()), patch("custom_components.argus.client.asyncio.sleep", AsyncMock()):
         await REAL_GET(f, "bol", "https://www.bol.com/be/nl/p/x/1/")
         rates.assert_awaited_once()
@@ -312,8 +315,9 @@ async def test_follow_confirms_only_what_was_on_screen(hass, entry, web):  # noq
     assert res["followed"] == 2 and res["searching"] == 1
 
 
-async def test_a_page_of_another_product_is_not_offered(hass, entry, web):  # noqa: F811
-    web.pages["megekko.nl/product/sony-wh-1000xm5-zwart"] = (200, page("Sony WH-1000XM5 Zwart", 279.0, "4006381333931"))
+@pytest.mark.parametrize("title", ["Sony WH-1000XM5 Zwart", ""])
+async def test_a_page_of_another_product_is_not_offered(hass, entry, web, title):  # noqa: F811
+    web.pages["megekko.nl/product/sony-wh-1000xm5-zwart"] = (200, page(title, 279.0, "4006381333931"))
     coord = await setup(hass, entry)
     s = coord.search.start("sony wh-1000xm5")
     view = await done(s)
@@ -373,3 +377,18 @@ async def test_the_browser_gets_no_local_addresses(hass, entry, web):  # noqa: F
             raise ValueError("not a public address")
     with patch.object(coord.fetcher, "_check_public", check):
         assert [i["retailer"] for i in (await RelayView._public(coord, work))["items"]] == ["a_y", "bol"]
+
+
+async def test_confirming_later_respects_the_limit_of_found_shops(hass, entry, web):  # noqa: F811
+    coord = await setup(hass, entry)
+    pid = (await coord.add_product(None, name="Sony WH-1000XM5", discover=False))["id"]
+    new = {"id": "a_new_be", "name": "New", "domain": "new.be", "found_by": None, "country": "be"}
+    assert coord._add_candidate(pid, "a_new_be", {"url": "https://www.new.be/p/x", "sure": True, "price": 200.0, "new_shop": new})
+    coord.store["auto_shops"] = {f"a_{n}": {"id": f"a_{n}", "name": "x", "domain": f"x{n}.be"} for n in range(shops.MAX_AUTO_SHOPS)}
+    with pytest.raises(ValueError, match="at most 100"):
+        coord.answer_candidate(pid, "a_new_be", True)
+    token = coord.candidate_token(pid, [coord.store["candidates"][pid]["a_new_be"]])
+    assert coord.answer_token(f"ARGUS_YES_{token}") == 0
+    assert "a_new_be" in coord.store["candidates"][pid] and "a_new_be" not in coord.store["auto_shops"]      # still waiting
+    coord.store["auto_shops"].popitem()
+    assert coord.answer_candidate(pid, "a_new_be", True) == 1

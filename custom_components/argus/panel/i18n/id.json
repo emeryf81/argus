@@ -1356,6 +1356,6 @@
 "Accept": "Terima",
 "Answer in ARGUS": "Jawab di ARGUS",
 "ARGUS can't tell in which currency this price is. Install the newest userscript in your browser.": "ARGUS tidak tahu mata uang harga ini. Pasang userscript terbaru di browser Anda.",
-"ARGUS can watch at most {n} shops it found itself. Untick the new shops.": "ARGUS dapat memantau paling banyak {n} toko yang ditemukannya sendiri. Hapus centang toko baru.",
+"ARGUS can watch at most {n} shops it found itself. No new ones can be added.": "ARGUS dapat memantau paling banyak {n} toko yang ditemukannya sendiri. Toko baru tidak dapat ditambahkan.",
 "Use these shops": "Gunakan toko ini"
 }

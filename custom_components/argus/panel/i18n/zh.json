@@ -1356,6 +1356,6 @@
 "Accept": "接受",
 "Answer in ARGUS": "在 ARGUS 中回答",
 "ARGUS can't tell in which currency this price is. Install the newest userscript in your browser.": "ARGUS 无法判断此价格的货币。请在浏览器中安装最新的用户脚本。",
-"ARGUS can watch at most {n} shops it found itself. Untick the new shops.": "ARGUS 最多可关注 {n} 家自行发现的商店。请取消勾选新商店。",
+"ARGUS can watch at most {n} shops it found itself. No new ones can be added.": "ARGUS 最多可关注 {n} 家自行发现的商店。无法再添加新商店。",
 "Use these shops": "使用这些商店"
 }

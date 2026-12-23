@@ -1356,6 +1356,6 @@
 "Accept": "Aanvaarden",
 "Answer in ARGUS": "Antwoord in ARGUS",
 "ARGUS can't tell in which currency this price is. Install the newest userscript in your browser.": "ARGUS weet niet in welke munt deze prijs is. Installeer het nieuwste userscript in je browser.",
-"ARGUS can watch at most {n} shops it found itself. Untick the new shops.": "ARGUS kan hoogstens {n} zelf gevonden winkels volgen. Vink de nieuwe winkels uit.",
+"ARGUS can watch at most {n} shops it found itself. No new ones can be added.": "ARGUS kan hoogstens {n} zelf gevonden winkels volgen. Er kunnen geen nieuwe bij.",
 "Use these shops": "Deze winkels gebruiken"
 }
